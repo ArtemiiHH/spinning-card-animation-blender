@@ -370,19 +370,24 @@ TAN_H = 18 / 50                     # camera: 36 mm sensor, 50 mm lens
 TAN_V = TAN_H * 9 / 16
 CAM_Y = -10.0
 
-START = (-1.25, -1.2)               # off-screen, bottom-left corner
-LOOP_C, LOOP_R = (-0.05, -0.30), 0.20         # loop-the-loop centre, radius (u units)
-ARC_C, ARC_R = (0.45, None), 0.32             # anticlockwise climb on the right
-ARC_END_DEG = 150                   # where the climb hands over to the flip
+# The path is drawn by HEADING: the direction of travel changes smoothly along the path,
+# so every turn is a clean curve (no straight joins) and the card can point where it flies.
+# Units are pixels of the 1920x1080 frame, origin at the centre, y up.
+START_PX = (-1080.0, -585.0)        # off-screen, bottom-left corner
+ENTRY_LEN = 1150.0                  # sweep out of the corner and along the bottom
+LOOP_R = 240.0                      # loop-the-loop radius
+MID_LEN = 260.0                     # gentle bend between the loop and the climb
+CLIMB_R = 365.0                     # anticlockwise climb up the right side
+CLIMB_TURN = 215.0                  # degrees turned during the climb
+ENTRY_HEADING = 40.0                # degrees: flying up-right out of the corner
 CENTER = (0.0, 0.0)
 
-F_LOOP_IN, F_ARC_END, F_FLIP_END, F_END = round(28 * TS), round(100 * TS), round(132 * TS), FRAME_END
+F_ARC_END, F_FLIP_END, F_END = round(100 * TS), round(132 * TS), FRAME_END
 
-# path speed (relative) at frames: fast whoosh in, slower over the loop top
-SPEED_KEYS = [(f * TS, v) for f, v in [(0, 1.9), (18, 1.05), (28, 1.15), (38, 0.8), (47, 0.75), (58, 1.35),
-                                       (70, 1.2), (88, 1.0), (100, 0.85)]]
-# distance from camera (apparent size): tiny until the loop is done, then grows
-DIST_KEYS = [(f * TS, d) for f, d in [(0, 48), (58, 44), (100, 15), (126, 6.0), (150, 2.6)]]
+# speed along the path (relative, by path fraction): calm, a touch slower over the loop top
+SPEED_BY_PATH = [(0.0, 1.2), (0.25, 1.05), (0.38, 0.85), (0.5, 1.0), (0.62, 1.05), (0.85, 1.0), (1.0, 0.85)]
+# distance from camera (apparent size) by frame; "loop_end" is filled in from the timing
+DIST_KEYS_SPEC = [(0, 48), ("loop_end", 44), (F_ARC_END, 15), (126 * TS, 6.0), (FRAME_END, 2.6)]
 # flip around the card's vertical axis, with wind-up and overshoot
 FLIP_KEYS = [(f * TS, a) for f, a in [(0, 0), (100, 0), (107, -20), (124, 194), (132, 176), (140, 180), (150, 180)]]
 
@@ -416,83 +421,80 @@ def smoothstep(e0, e1, x):
 
 
 def build_path():
-    """Dense polyline in pixel space (1920x1080 frame, y up) + loop-progress per point."""
-    px = np.array([960.0, 540.0])
-    lr = np.array([LOOP_R, LOOP_R * 16 / 9])            # round in pixels
-    ar = np.array([ARC_R, ARC_R * 16 / 9])
-    lc = np.array(LOOP_C)
-    bottom = lc + np.array([0, -lr[1]])                 # loop entry/exit point
-    ac = np.array([ARC_C[0], bottom[1] + ar[1]])
-    pts, loop = [], []
-
-    s0 = np.array(START)                                # A: corner -> along the bottom
-    c1, c2 = s0 + np.array([0.25, 0.45]), bottom - np.array([0.55, 0.0])
-    for t in np.linspace(0, 1, 120, endpoint=False):
-        p = (1 - t)**3 * s0 + 3 * (1 - t)**2 * t * c1 + 3 * (1 - t) * t**2 * c2 + t**3 * bottom
-        pts.append(p); loop.append(0.0)
-    for t in np.linspace(0, 1, 240, endpoint=False):    # B: full loop-the-loop, anticlockwise
-        th = math.radians(-90 + 360 * t)
-        pts.append(lc + lr * np.array([math.cos(th), math.sin(th)])); loop.append(t)
-    start2 = np.array([ac[0], bottom[1]])
-    for t in np.linspace(0, 1, 40, endpoint=False):     # C: short run right
-        pts.append(bottom + (start2 - bottom) * t); loop.append(1.0)
-    for t in np.linspace(0, 1, 200):                    # D: anticlockwise climb on the right
-        th = math.radians(-90 + (ARC_END_DEG + 90) * t)
-        pts.append(ac + ar * np.array([math.cos(th), math.sin(th)])); loop.append(1.0)
-    pts = np.array(pts) * px
-    seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]
-    return pts, seg, np.array(loop)
+    """Dense path in pixels from a smooth heading curve. Returns points, arc length, heading
+    (unwrapped degrees) and the arc length where the loop ends."""
+    l1, l2 = ENTRY_LEN, ENTRY_LEN + 2 * math.pi * LOOP_R
+    l3 = l2 + MID_LEN
+    lc = CLIMB_R * math.radians(CLIMB_TURN)
+    mid_turn = math.degrees(MID_LEN / CLIMB_R) * 0.45
+    h_keys = [(0, ENTRY_HEADING), (l1 * 0.55, 8), (l1, 0)]
+    h_keys += [(l1 + (l2 - l1) * q, 360 * q) for q in (0.25, 0.5, 0.75, 1.0)]       # the loop
+    h_keys += [(l3, 360 + mid_turn), (l3 + lc / 2, 360 + mid_turn + CLIMB_TURN / 2),
+               (l3 + lc, 360 + mid_turn + CLIMB_TURN)]                              # the climb
+    hf = pchip(h_keys)
+    s = np.linspace(0, l3 + lc, 6000)
+    head = np.array([hf(x) for x in s])
+    th = np.radians(head)
+    step = s[1] - s[0]
+    d = np.stack([np.cos(th), np.sin(th)], 1) * step
+    pts = np.array(START_PX) + np.r_[np.zeros((1, 2)), np.cumsum(d[:-1], 0)]
+    return pts, s, head, l2
 
 
 def sample_motion():
     """Per-frame (u, v, d, roll_deg, pitch_deg, yaw_deg, stretch)."""
-    pts, seg, loop = build_path()
-    speed = pchip(SPEED_KEYS)
-    raw = np.array([speed(f) for f in range(F_ARC_END + 1)])
-    dist_along = np.r_[0, np.cumsum((raw[:-1] + raw[1:]) / 2)]
-    dist_along *= seg[-1] / dist_along[-1]              # arrive exactly at the arc end
+    pts, s, head, loop_end_s = build_path()
+    total = s[-1]
+    speed = pchip([(q * total, v) for q, v in SPEED_BY_PATH])
+    inv_v = np.array([1 / speed(x) for x in s])
+    t_of_s = np.r_[0, np.cumsum((inv_v[:-1] + inv_v[1:]) / 2 * np.diff(s))]
+    t_of_s *= F_ARC_END / t_of_s[-1]                     # path takes frames 0..F_ARC_END
+    s_of_f = np.interp(np.arange(F_ARC_END + 1), t_of_s, s)
+    loop_end_f = float(np.interp(loop_end_s, s, t_of_s))
+    px = np.stack([np.interp(s_of_f, s, pts[:, 0]), np.interp(s_of_f, s, pts[:, 1])], 1)
+    hd = np.interp(s_of_f, s, head)
 
-    def at(sv):
-        i = min(np.searchsorted(seg, sv, side="right") - 1, len(seg) - 2)
-        t = (sv - seg[i]) / (seg[i + 1] - seg[i])
-        return pts[i] + (pts[i + 1] - pts[i]) * t, loop[i] + (loop[i + 1] - loop[i]) * t
-
-    uv, loopp = [], []
-    for f in range(F_ARC_END + 1):
-        p, lp = at(dist_along[f])
-        uv.append(p / np.array([960.0, 540.0])); loopp.append(lp)
-    # E: hand over from the arc to the centre (Hermite, matching velocity), then hold centre
-    p0, v0 = uv[-1], (uv[-1] - uv[-2])
+    # after the path: glide into the centre (Hermite, matching velocity), then hold
+    p0, v0 = px[-1], px[-1] - px[-2]
     n1 = F_FLIP_END - F_ARC_END
+    tail = []
     for k in range(1, F_END - F_ARC_END + 1):
         if k <= n1:
             t = k / n1
             h00, h10, h01 = 2*t**3 - 3*t**2 + 1, t**3 - 2*t**2 + t, -2*t**3 + 3*t**2
-            p = h00 * p0 + h10 * v0 * n1 + h01 * (np.array(CENTER) + [0, 0.03])
+            tail.append(h00 * p0 + h10 * v0 * n1 + h01 * (np.array(CENTER) + [0, 16]))
         else:
             t = smoothstep(F_FLIP_END, F_END, F_ARC_END + k)
-            p = np.array(CENTER) + [0, 0.03 * (1 - t)]
-        uv.append(p); loopp.append(1.0)
-    uv = np.array(uv)
+            tail.append(np.array(CENTER) + [0, 16 * (1 - t)])
+    px = np.r_[px, np.array(tail)]
+    uv = px / np.array([960.0, 540.0])
 
-    vel = np.gradient(uv * np.array([960.0, 540.0]), axis=0)
-    heading = np.degrees(np.unwrap(np.arctan2(vel[:, 1], vel[:, 0])))
+    # roll: the card points along its path; afterwards it keeps turning the same way
+    # until it is upright again (next multiple of 360), easing to a stop
+    h_end, rate = hd[-1], hd[-1] - hd[-2]
+    target = math.ceil(h_end / 360) * 360
+    roll_t = []
+    for k in range(1, F_END - F_ARC_END + 1):
+        t = min(k / (F_FLIP_END - F_ARC_END + 8 * TS), 1.0)
+        T = F_FLIP_END - F_ARC_END + 8 * TS
+        h00, h10, h01 = 2*t**3 - 3*t**2 + 1, t**3 - 2*t**2 + t, -2*t**3 + 3*t**2
+        roll_t.append(h00 * h_end + h10 * rate * T + h01 * target)
+    roll = np.r_[hd, roll_t]
+
+    vel = np.gradient(px, axis=0)
     spd = np.linalg.norm(vel, axis=1)
-    dist = pchip([(f, math.log(d)) for f, d in DIST_KEYS])
+    dist = pchip([(loop_end_f if f == "loop_end" else f, math.log(d)) for f, d in DIST_KEYS_SPEC])
     flip = pchip(FLIP_KEYS)
+    print(f"timing: loop {np.interp(ENTRY_LEN, s, t_of_s):.0f}-{loop_end_f:.0f}, climb to {F_ARC_END}, "
+          f"flip done {F_FLIP_END}, end {F_END}; roll {h_end:.0f} -> {target}")
 
     out = []
     for f in range(F_END + 1):
-        spin = 360 * loopp[f]                                    # card follows the loop
-        # lean into the direction of travel (heading 0 = flying right, level)
-        rel = heading[min(f, F_ARC_END)] - spin
-        fade_bank = 1 - smoothstep(F_ARC_END - 5 * TS, F_FLIP_END, f)
-        bank = max(-40, min(40, 0.5 * rel)) * fade_bank
-        flutter = 13 * (1 - smoothstep(88 * TS, 118 * TS, f))              # paper-like wobble
+        flutter = 6 * (1 - smoothstep(88 * TS, 118 * TS, f))     # gentle paper wobble
         pitch = flutter * math.sin(2 * math.pi * f / (13 * TS))
-        yaw_wob = 0.8 * flutter * math.sin(2 * math.pi * f / (19 * TS) + 1.0)
-        stretch = 0.22 * spd[f] / spd[:F_ARC_END].max() * (1 - smoothstep(95 * TS, 118 * TS, f))
-        out.append((uv[f][0], uv[f][1], math.exp(dist(f)), spin + bank, pitch,
+        yaw_wob = 0.6 * flutter * math.sin(2 * math.pi * f / (19 * TS) + 1.0)
+        stretch = 0.18 * spd[f] / spd[:F_ARC_END].max() * (1 - smoothstep(95 * TS, 118 * TS, f))
+        out.append((uv[f][0], uv[f][1], math.exp(dist(f)), roll[f], pitch,
                     flip(f) + yaw_wob, stretch))
     return out
 
