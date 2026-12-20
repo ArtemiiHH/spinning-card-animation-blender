@@ -1,0 +1,128 @@
+"""Verify the saved scene: keyframes, start off-screen, full-viewport cover at end, GLB contents.
+
+    python scripts/verify_scene.py [--render]     # --render writes key-frame stills to renders/
+"""
+import json
+import math
+import os
+import struct
+import sys
+
+import bpy
+from mathutils import Vector
+from bpy_extras.object_utils import world_to_camera_view
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
+bpy.ops.wm.open_mainfile(filepath=os.path.join(ROOT, "blender", "card_animation.blend"))
+sc = bpy.context.scene
+cam, root, body = sc.camera, bpy.data.objects["Card_Root"], bpy.data.objects["Card_Body"]
+ok = True
+
+
+def check(cond, msg):
+    global ok
+    ok &= bool(cond)
+    print(("PASS " if cond else "FAIL ") + msg)
+
+
+# 1. scene settings
+check(sc.render.fps == 30 and sc.frame_start == 0 and sc.frame_end == 150, "30 fps, frames 0-150 (5.0 s)")
+check((sc.render.resolution_x, sc.render.resolution_y) == (1920, 1080), "16:9 1920x1080")
+
+# 2. keyframes
+act = root.animation_data.action
+fcs = [fc for l in act.layers for s in l.strips for b in s.channelbags for fc in b.fcurves]
+print("action:", act.name)
+for fc in fcs:
+    print(f"  {fc.data_path}[{fc.array_index}]",
+          [(int(k.co.x), round(k.co.y if 'rot' not in fc.data_path else math.degrees(k.co.y), 2))
+           for k in fc.keyframe_points])
+check(len(fcs) == 6 and all(len(fc.keyframe_points) == 5 for fc in fcs), "6 channels x 5 keys on Card_Root")
+check(all(o.animation_data is None for o in root.children), "children static (only parent animated)")
+cam_static = cam.animation_data is None
+check(cam_static, "camera has no animation")
+
+# 3. per-frame screen coverage
+deps = bpy.context.evaluated_depsgraph_get()
+cd = cam.data
+tan_h = (cd.sensor_width / 2) / cd.lens
+aspect = sc.render.resolution_y / sc.render.resolution_x
+
+
+def body_hit(origin, d, mw_inv, poly2d):
+    """Ray vs card face plane (local y = +-T/2) then point-in-polygon on body outline."""
+    o, dv = mw_inv @ origin, (mw_inv.to_3x3() @ d)
+    if abs(dv.y) < 1e-9:
+        return False
+    for yp in (-0.015, 0.015):
+        t = (yp - o.y) / dv.y
+        if t > 0:
+            p = o + dv * t
+            x, z, inside = p.x, p.z, False
+            n = len(poly2d)
+            for i in range(n):
+                (x1, z1), (x2, z2) = poly2d[i], poly2d[(i + 1) % n]
+                if (z1 > z) != (z2 > z) and x < (x2 - x1) * (z - z1) / (z2 - z1) + x1:
+                    inside = not inside
+            if inside:
+                return True
+    return False
+
+
+poly = [(v.co.x, v.co.z) for v in body.data.vertices if v.co.y < 0][1:]  # front ring, skip fan centre
+min_frac = []
+for f in range(sc.frame_start, sc.frame_end + 1):
+    sc.frame_set(f)
+    mw = body.matrix_world
+    corners = [world_to_camera_view(sc, cam, mw @ v.co) for v in body.data.vertices]
+    xs, ys = [c.x for c in corners], [c.y for c in corners]
+    vis = max(0, min(max(xs), 1) - max(min(xs), 0)) * max(0, min(max(ys), 1) - max(min(ys), 0))
+    # sample a 9x9 grid incl. the 4 viewport corners
+    inv, origin = mw.inverted(), cam.matrix_world.translation
+    rot = cam.matrix_world.to_3x3()
+    hits = 0
+    for i in range(9):
+        for j in range(9):
+            u, v = i / 8 * 2 - 1, j / 8 * 2 - 1
+            d = rot @ Vector((u * tan_h, v * tan_h * aspect, -1))
+            hits += body_hit(origin, d, inv, poly)
+    min_frac.append((f, round(vis, 3), hits / 81, round(min(c.z for c in corners), 2)))
+
+for f, vis, cov, near in min_frac:
+    if f % 15 == 0 or f >= 145:
+        print(f"  frame {f:3d}: bbox-on-screen {vis:.3f}  viewport-covered {cov:.2f}  nearest depth {near}")
+check(min_frac[0][1] == 0, "frame 0: card fully outside the frame (left)")
+check(all(c[2] == 1.0 for c in min_frac if c[0] == 150), "frame 150: blue surface covers whole viewport incl. corners")
+check(min(c[3] for c in min_frac) > cd.clip_start, "card never crosses camera near clip")
+sc.frame_set(105)
+check(abs(math.degrees(root.rotation_euler.z) - 180) < 0.01, "flip complete (180 deg local Z) at frame 105")
+
+# 4. GLB contents
+with open(os.path.join(ROOT, "export", "card_animation.glb"), "rb") as fh:
+    data = fh.read()
+jlen = struct.unpack_from("<I", data, 12)[0]
+g = json.loads(data[20:20 + jlen])
+names = [n.get("name") for n in g["nodes"]]
+print("GLB nodes:", names)
+anim = g["animations"][0]
+times = g["accessors"][anim["samplers"][0]["input"]]
+print("GLB animation:", anim["name"], "channels:",
+      [(g["nodes"][c["target"]["node"]]["name"], c["target"]["path"]) for c in anim["channels"]],
+      "time", times["min"], "->", times["max"], "keys", times["count"])
+rootnode = g["nodes"][names.index("Card_Root")]
+check(len(rootnode.get("children", [])) == 6, "GLB: 6 card components under Card_Root")
+check(abs(times["max"][0] - 5.0) < 1e-3 and times["count"] == 151, "GLB: 5.0 s, 151 sampled keys")
+check(len(g.get("images", [])) == 2, "GLB: paper textures embedded")
+
+if "--render" in sys.argv:
+    out = os.path.join(ROOT, "renders", "keyframes")
+    os.makedirs(out, exist_ok=True)
+    sc.render.resolution_percentage = 50
+    sc.cycles.samples = 16
+    sc.cycles.device = "CPU"
+    for f in (0, 20, 40, 60, 75, 90, 105, 125, 150):
+        sc.frame_set(f)
+        sc.render.filepath = os.path.join(out, f"frame_{f:03d}.png")
+        bpy.ops.render.render(write_still=True)
+
+print("ALL PASS" if ok else "SOME CHECKS FAILED")
