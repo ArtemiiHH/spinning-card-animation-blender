@@ -15,7 +15,8 @@ from bpy_extras.object_utils import world_to_camera_view
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 bpy.ops.wm.open_mainfile(filepath=os.path.join(ROOT, "blender", "card_animation.blend"))
 sc = bpy.context.scene
-cam, root, body = sc.camera, bpy.data.objects["Card_Root"], bpy.data.objects["Card_Body"]
+cam, root = sc.camera, bpy.data.objects["Card_Root"]
+drawings = sorted([o for o in root.children if o.name.startswith("Card_Drawing_")], key=lambda o: o.name)
 ok = True
 
 
@@ -26,14 +27,14 @@ def check(cond, msg):
 
 
 # 1. scene settings
-check(sc.render.fps == 30 and sc.frame_start == 0 and sc.frame_end == 150, "30 fps, frames 0-150 (5.0 s)")
+check(sc.render.fps == 30 and sc.frame_start == 0 and sc.frame_end == 300, "30 fps, frames 0-300 (10.0 s)")
 check((sc.render.resolution_x, sc.render.resolution_y) == (1920, 1080), "16:9 1920x1080")
 
 # 2. keyframes
-act = root.animation_data.action
+act = root.animation_data.nla_tracks["CardFlight"].strips[0].action
 fcs = [fc for l in act.layers for s in l.strips for b in s.channelbags for fc in b.fcurves]
 print("action:", act.name, [f"{fc.data_path}[{fc.array_index}]" for fc in fcs])
-check(len(fcs) == 9 and all(len(fc.keyframe_points) == 151 for fc in fcs), "9 channels (loc/rot/scale) x 151 keys on Card_Root")
+check(len(fcs) == 9 and all(len(fc.keyframe_points) == 301 for fc in fcs), "9 channels (loc/rot/scale) x 301 keys on Card_Root")
 # smoothness: no jumps between consecutive frames
 jumps = []
 for fc in fcs:
@@ -42,7 +43,17 @@ for fc in fcs:
     dd = [abs(b - a) for a, b in zip(d, d[1:])]
     jumps.append((fc.data_path, fc.array_index, round(max(dd), 3)))
 print("  max frame-to-frame velocity change:", jumps)
-check(all(o.animation_data is None for o in root.children), "children static (only parent animated)")
+check(len(drawings) == 4 and all(len(d.children) == 6 for d in drawings), "4 hand-drawn versions, 6 parts each")
+check(all(m.animation_data is None for d in drawings for m in d.children), "card parts static (only root + drawing swap animated)")
+shown = []
+for f in range(sc.frame_start, sc.frame_end + 1):
+    sc.frame_set(f)
+    vis = [d.name[-1] for d in drawings if d.scale.x > 0.5]
+    shown.append(vis)
+check(all(len(v) == 1 for v in shown), "exactly one drawing visible on every frame")
+swaps = sum(1 for a, b in zip(shown, shown[1:]) if a != b)
+print("  drawing per frame (first 30):", "".join(v[0] for v in shown[:30]), " swaps:", swaps)
+check(swaps >= 95, "drawings keep swapping for the whole animation")
 cam_static = cam.animation_data is None
 check(cam_static, "camera has no animation")
 
@@ -73,10 +84,13 @@ def body_hit(origin, d, mw_inv, poly2d):
     return False
 
 
-poly = [(v.co.x, v.co.z) for v in body.data.vertices if v.co.y < 0][1:]  # front ring, skip fan centre
+polys = {d.name[-1]: [(v.co.x, v.co.z) for v in bpy.data.objects["Card_Body_" + d.name[-1]].data.vertices
+                     if v.co.y < 0][1:] for d in drawings}               # front ring, skip fan centre
 min_frac = []
 for f in range(sc.frame_start, sc.frame_end + 1):
     sc.frame_set(f)
+    tag = shown[f - sc.frame_start][0]
+    body, poly = bpy.data.objects["Card_Body_" + tag], polys[tag]
     mw = body.matrix_world
     corners = [world_to_camera_view(sc, cam, mw @ v.co) for v in body.data.vertices]
     xs, ys = [c.x for c in corners], [c.y for c in corners]
@@ -93,15 +107,15 @@ for f in range(sc.frame_start, sc.frame_end + 1):
     min_frac.append((f, round(vis, 3), hits / 81, round(min(c.z for c in corners), 2)))
 
 for f, vis, cov, near in min_frac:
-    if f % 10 == 0:
+    if f % 20 == 0 or f >= 296:
         print(f"  frame {f:3d}: bbox-on-screen {vis:.3f}  viewport-covered {cov:.2f}  nearest depth {near}")
 check(min_frac[0][1] == 0, "frame 0: card fully outside the frame (left)")
-check(all(c[2] == 1.0 for c in min_frac if c[0] == 150), "frame 150: blue surface covers whole viewport incl. corners")
+check(all(c[2] == 1.0 for c in min_frac if c[0] >= 290), "frames 290-300: blue surface covers whole viewport incl. corners")
 check(min(c[3] for c in min_frac) > cd.clip_start, "card never crosses camera near clip")
-sc.frame_set(150)
+sc.frame_set(300)
 check(abs(math.degrees(root.rotation_euler.z) - 180) < 0.01 and abs(math.degrees(root.rotation_euler.x)) < 0.01
       and min(math.degrees(root.rotation_euler.y) % 360, -math.degrees(root.rotation_euler.y) % 360) < 0.01 and max(abs(c - 1) for c in root.scale) < 1e-4,
-      "frame 150: flipped 180 deg, square to camera, unscaled")
+      "frame 300: flipped 180 deg, square to camera, unscaled")
 sc.frame_set(0)
 check(root.scale.x > 1.0, "squash & stretch active while flying")
 
@@ -113,14 +127,25 @@ g = json.loads(data[20:20 + jlen])
 names = [n.get("name") for n in g["nodes"]]
 print("GLB nodes:", names)
 anim = g["animations"][0]
-times = g["accessors"][anim["samplers"][0]["input"]]
+check(anim["name"] == "CardFlight", "GLB: clip named CardFlight")
+times = g["accessors"][anim["samplers"][anim["channels"][0]["sampler"]]["input"]]
 print("GLB animation:", anim["name"], "channels:",
       [(g["nodes"][c["target"]["node"]]["name"], c["target"]["path"]) for c in anim["channels"]],
       "time", times["min"], "->", times["max"], "keys", times["count"])
 rootnode = g["nodes"][names.index("Card_Root")]
-check(len(rootnode.get("children", [])) == 6, "GLB: 6 card components under Card_Root")
-check(abs(times["max"][0] - 5.0) < 1e-3 and times["count"] == 151, "GLB: 5.0 s, 151 sampled keys")
+kids = [g["nodes"][i] for i in rootnode.get("children", [])]
+check(len(kids) == 4 and all(len(k.get("children", [])) == 6 for k in kids), "GLB: 4 drawings x 6 parts under Card_Root")
+check(abs(times["max"][0] - 10.0) < 1e-3 and times["count"] == 301, "GLB: 10.0 s, 301 sampled keys")
+anims = g["animations"]
+check(len(anims) == 1, "GLB: one clip (flight + drawing swaps) for scroll scrubbing")
+boil = [(g["nodes"][c["target"]["node"]]["name"], a["samplers"][c["sampler"]]["interpolation"])
+        for a in anims for c in a["channels"] if g["nodes"][c["target"]["node"]]["name"].startswith("Card_Drawing_")]
+print("GLB animations:", [a["name"] for a in anims], "boil samplers:", boil)
+check(len(boil) == 4 and all(i == "STEP" for _, i in boil), "GLB: drawing swaps exported as STEP (no in-between scaling)")
 check(len(g.get("images", [])) == 2, "GLB: paper textures embedded")
+parts = [g["nodes"][c] for k in kids for c in [g["nodes"].index(k)] + k.get("children", [])]
+check(all(not any(x in n for x in ("translation", "rotation", "scale", "matrix")) for n in parts),
+      "GLB: drawings and parts at identity under Card_Root")
 
 if "--render" in sys.argv:
     out = os.path.join(ROOT, "renders", "keyframes")
@@ -128,7 +153,7 @@ if "--render" in sys.argv:
     sc.render.resolution_percentage = 50
     sc.cycles.samples = 16
     sc.cycles.device = "CPU"
-    for f in (8, 22, 34, 44, 56, 76, 96, 114, 150):
+    for f in (16, 44, 68, 88, 112, 152, 192, 228, 300):
         sc.frame_set(f)
         sc.render.filepath = os.path.join(out, f"frame_{f:03d}.png")
         bpy.ops.render.render(write_still=True)

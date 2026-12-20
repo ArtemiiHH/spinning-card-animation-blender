@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Card animation preview</title>
-<meta name="claude:search" content="A real-time player for a 5-second 3D animation of a hand-drawn blue payment card that flies in from a corner, does a loop-the-loop, climbs, flips and fills the screen. Play, pause, scrub frame by frame, change speed and jump to key moments. Works like a video player or animation timeline for a Three.js GLB model.">
+<meta name="claude:search" content="A real-time player for a 10-second 3D animation of a hand-drawn blue payment card that flies in from a corner, does a loop-the-loop, climbs, flips and fills the screen. Play, pause, scrub frame by frame, change speed and jump to key moments. Works like a video player or animation timeline for a Three.js GLB model.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
@@ -40,7 +40,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue);curso
 <main>
   <header>
     <h1>Card animation preview</h1>
-    <span class="ver" id="ver">Draft 2 · 5 s · 30 fps · 16:9</span>
+    <span class="ver" id="ver">Draft 3 · 10 s · 30 fps · 16:9</span>
   </header>
 
   <div id="stage"><div id="msg">Loading the card…</div></div>
@@ -57,7 +57,7 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue);curso
   </div>
 
   <div class="track">
-    <input id="scrub" type="range" min="0" max="150" step="1" value="0" aria-label="Timeline frame">
+    <input id="scrub" type="range" min="0" max="300" step="1" value="0" aria-label="Timeline frame">
     <div class="marks" id="marks"></div>
   </div>
   <p class="hint">Space plays or pauses, ← → step one frame. Tell Claude the time or frame number you want changed.</p>
@@ -70,8 +70,9 @@ input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue);curso
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 {
-  const FPS = 30, LAST = 150;
-  const KEYS = [[0,'0 s','corner'],[28,'0.9 s','loop'],[62,'2.1 s','climb'],[100,'3.3 s','grow + flip'],[150,'5 s','full blue']];
+  const FPS = 30;
+  let LAST = 300;
+  const KEYS = [[0,'0 s','corner'],[56,'1.9 s','loop'],[124,'4.1 s','climb'],[200,'6.7 s','grow + flip'],[300,'10 s','full blue']];
   const $ = id => document.getElementById(id);
   const stage = $('stage'), msg = $('msg'), scrub = $('scrub');
 
@@ -103,7 +104,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
   function draw() {
     if (!mixer) return;
-    mixer.setTime(Math.min(frame / FPS, clip.duration - 1e-4));
+    mixer.setTime(Math.min(frame / FPS + 1e-4, clip.duration - 1e-4));   // +1e-4: land on stepped drawing swaps
     renderer.render(scene, camera);
     const f = Math.round(frame);
     scrub.value = f;
@@ -148,6 +149,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
       scene.add(gltf.scene);
       camera = gltf.cameras[0];
       clip = gltf.animations[0];
+      LAST = Math.round(clip.duration * FPS); scrub.max = LAST;
       mixer = new THREE.AnimationMixer(gltf.scene);
       mixer.clipAction(clip).play();
       msg.remove();

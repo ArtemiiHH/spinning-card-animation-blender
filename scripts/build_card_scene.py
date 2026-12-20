@@ -22,11 +22,14 @@ GLB_PATH = os.path.join(ROOT, "export", "card_animation.glb")
 
 # ---------------------------------------------------------------- settings
 FPS = 30
-FRAME_START, FRAME_END = 0, 150          # 150 frames = 5.0 s
+FRAME_START, FRAME_END = 0, 300          # 300 frames = 10.0 s
+TS = FRAME_END / 150                     # motion was designed on a 150-frame grid
+DRAWINGS = 4                             # hand-drawn versions of the card
+BOIL_EVERY = 3                           # frames each drawing is held (10 drawings/s)
 CARD_W, CARD_H = 3.0, 1.89               # ISO card ratio ~1.586
 CARD_T = 0.03                            # thickness
 CARD_R = 0.16                            # corner radius
-STROKE = 0.045                           # outline width
+STROKE = 0.05                            # outline width
 LAYER = 0.003                            # gap between stacked flat layers
 
 BLUE = "#3663CE"
@@ -91,7 +94,7 @@ def normals_and_s(pts):
     return nrm, s / (s[-1] + seg[0])
 
 
-def wobble(s, amp, freqs=(3, 7, 13), weights=(0.6, 0.3, 0.1)):
+def wobble(s, amp, freqs=(2, 3, 5, 8, 13, 21), weights=(0.35, 0.3, 0.2, 0.12, 0.07, 0.04)):
     """Periodic low-frequency noise along the outline: the 'hand-drawn' imperfection."""
     out = np.zeros_like(s)
     for f, wgt in zip(freqs, weights):
@@ -117,12 +120,15 @@ def mesh_obj(name, bm, materials, parent):
     return ob
 
 
+UV_OFFSET = [0.0, 0.0]          # changed per drawing so the paper grain shifts too
+
+
 def planar_uv(bm, w, h):
     uv = bm.loops.layers.uv.verify()
     for f in bm.faces:
         for lp in f.loops:
             x, _, z = lp.vert.co
-            lp[uv].uv = ((x + w / 2) / w, (z + h / 2) / h)
+            lp[uv].uv = ((x + w / 2) / w + UV_OFFSET[0], (z + h / 2) / h + UV_OFFSET[1])
 
 
 def flat_disc(bm, poly, y, flip=False):
@@ -157,11 +163,15 @@ def slab(name, poly, y_front, y_back, face_mat, side_mat, parent, uv_size):
     return mesh_obj(name, bm, mats, parent)
 
 
-def stroke_ring(name, center_line, width, y, facing_front, mat, parent, inner_frac=0.4):
+def stroke_ring(name, center_line, width, y, facing_front, mat, parent, inner_frac=0.4, drift=0.0):
     """Black ink stroke as a flat ring with varying width around a closed polyline."""
     nrm, s = normals_and_s(center_line)
-    wv = width * (1 + 0.28 * np.sin(2 * math.pi * 5 * s + random.uniform(0, 6.28))
-                  + 0.12 * np.sin(2 * math.pi * 11 * s + random.uniform(0, 6.28)))
+    wv = width * (1 + 0.35 * np.sin(2 * math.pi * 4 * s + random.uniform(0, 6.28))
+                  + 0.2 * np.sin(2 * math.pi * 9 * s + random.uniform(0, 6.28))
+                  + 0.1 * np.sin(2 * math.pi * 17 * s + random.uniform(0, 6.28)))
+    # the ink drifts on and off the fill edge, like a line drawn freehand over a shape
+    center_line = center_line + nrm * wobble(s, drift, freqs=(3, 5, 9), weights=(0.5, 0.3, 0.2))[:, None]
+    nrm, s = normals_and_s(center_line)
     inner = center_line - nrm * (wv * inner_frac)[:, None]
     outer = center_line + nrm * (wv * (1 - inner_frac))[:, None]
     bm = bmesh.new()
@@ -278,24 +288,78 @@ def build():
     root.empty_display_type, root.empty_display_size = "PLAIN_AXES", 0.5
     scene.collection.objects.link(root)
 
-    yf, yb = -CARD_T / 2, CARD_T / 2
-    body_line = organic_outline(CARD_W, CARD_H, CARD_R, amp=0.012)
-    slab("Card_Body", body_line, yf, yb, m_blue, m_edge, root, (CARD_W, CARD_H))
-    stroke_ring("Card_Outline_Front", body_line, STROKE, yf - LAYER, True, m_ink, root)
-    stroke_ring("Card_Outline_Back", body_line, STROKE, yb + LAYER, False, m_ink, root)
-
-    # chip (front, upper-left)
-    chip_line = organic_outline(0.42, 0.32, 0.07, amp=0.004)
-    chip_line += np.array([-0.95, 0.25])
-    slab("Card_Chip", chip_line, yf - 2 * LAYER, yf - LAYER, m_chip, None, root, (CARD_W, CARD_H))
-    stroke_ring("Card_Chip_Outline", chip_line, 0.022, yf - 3 * LAYER, True, m_ink, root)
-
-    # light stripe (front, lower) — slightly uneven like a marker line
-    stripe_line = organic_outline(1.6, 0.065, 0.03, amp=0.004) + np.array([-0.35, -0.42])
-    slab("Card_Stripe", stripe_line, yf - 2 * LAYER, yf - LAYER, m_stripe, None, root, (CARD_W, CARD_H))
+    drawings = []
+    for i in range(DRAWINGS):
+        drawings.append(build_drawing(chr(65 + i), i, root, m_blue, m_edge, m_ink, m_chip, m_stripe))
 
     animate(root)
+    animate_boil(drawings)
+    for ob in [root] + drawings:             # one NLA track per object, same name => one glTF clip
+        act = ob.animation_data.action
+        track = ob.animation_data.nla_tracks.new()
+        track.name = "CardFlight"
+        track.strips.new(act.name, FRAME_START, act)
+        ob.animation_data.action = None
     return scene, root
+
+
+def build_drawing(tag, seed, root, m_blue, m_edge, m_ink, m_chip, m_stripe):
+    """One hand-drawn version of the card: every outline gets its own wobble."""
+    random.seed(100 + seed * 17)
+    UV_OFFSET[:] = [random.random(), random.random()]
+    grp = bpy.data.objects.new(f"Card_Drawing_{tag}", None)
+    grp.empty_display_type, grp.empty_display_size = "PLAIN_AXES", 0.3
+    bpy.context.collection.objects.link(grp)
+    grp.parent = root
+
+    yf, yb = -CARD_T / 2, CARD_T / 2
+    body_line = organic_outline(CARD_W, CARD_H, CARD_R, amp=0.024)
+    slab(f"Card_Body_{tag}", body_line, yf, yb, m_blue, m_edge, grp, (CARD_W, CARD_H))
+    stroke_ring(f"Card_Outline_Front_{tag}", body_line, STROKE, yf - LAYER, True, m_ink, grp, drift=0.012)
+    stroke_ring(f"Card_Outline_Back_{tag}", body_line, STROKE, yb + LAYER, False, m_ink, grp, drift=0.012)
+
+    # chip (front, upper-left), a little off-square and jittered per drawing
+    chip_line = organic_outline(0.42, 0.32, 0.07, amp=0.009)
+    chip_line += np.array([-0.95 + random.uniform(-0.015, 0.015), 0.25 + random.uniform(-0.015, 0.015)])
+    slab(f"Card_Chip_{tag}", chip_line, yf - 2 * LAYER, yf - LAYER, m_chip, None, grp, (CARD_W, CARD_H))
+    stroke_ring(f"Card_Chip_Outline_{tag}", chip_line, 0.024, yf - 3 * LAYER, True, m_ink, grp, drift=0.005)
+
+    # light stripe (front, lower): a marker line that bows and thins a little
+    stripe_line = organic_outline(1.6, 0.065, 0.03, amp=0.006)
+    x = stripe_line[:, 0]
+    bow = random.uniform(0.02, 0.04) * np.sin(math.pi * (x + 0.8) / 1.6 + random.uniform(-0.4, 0.4))
+    tilt = random.uniform(-0.02, 0.02) * x
+    stripe_line = stripe_line + np.stack([np.zeros_like(x), bow + tilt], 1) + np.array([-0.35, -0.42])
+    slab(f"Card_Stripe_{tag}", stripe_line, yf - 2 * LAYER, yf - LAYER, m_stripe, None, grp, (CARD_W, CARD_H))
+    return grp
+
+
+def boil_sequence():
+    """Which drawing shows on each frame: held BOIL_EVERY frames, never the same twice in a row."""
+    rng = random.Random(3)
+    seq, last = [], -1
+    for _ in range(FRAME_END // BOIL_EVERY + 1):
+        pick = rng.choice([i for i in range(DRAWINGS) if i != last])
+        seq.append(pick)
+        last = pick
+    return [seq[f // BOIL_EVERY] for f in range(FRAME_END + 1)]
+
+
+def animate_boil(drawings):
+    """Swap drawings with stepped scale keys (1 = shown, 0 = hidden): exports as glTF STEP."""
+    seq = boil_sequence()
+    for i, grp in enumerate(drawings):
+        prev = None
+        for f in range(FRAME_END + 1):
+            on = seq[f] == i
+            if on != prev:
+                grp.scale = (1, 1, 1) if on else (0, 0, 0)
+                grp.keyframe_insert("scale", frame=f)
+                prev = on
+        for fc in fcurves_of(grp.animation_data.action):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "CONSTANT"
+        grp.animation_data.action.name = f"Boil_{grp.name[-1]}"
 
 
 # ---------------------------------------------------------------- animation
@@ -312,15 +376,15 @@ ARC_C, ARC_R = (0.45, None), 0.32             # anticlockwise climb on the right
 ARC_END_DEG = 150                   # where the climb hands over to the flip
 CENTER = (0.0, 0.0)
 
-F_LOOP_IN, F_ARC_END, F_FLIP_END, F_END = 28, 100, 132, FRAME_END
+F_LOOP_IN, F_ARC_END, F_FLIP_END, F_END = round(28 * TS), round(100 * TS), round(132 * TS), FRAME_END
 
 # path speed (relative) at frames: fast whoosh in, slower over the loop top
-SPEED_KEYS = [(0, 1.9), (18, 1.05), (28, 1.15), (38, 0.8), (47, 0.75), (58, 1.35),
-              (70, 1.2), (88, 1.0), (100, 0.85)]
+SPEED_KEYS = [(f * TS, v) for f, v in [(0, 1.9), (18, 1.05), (28, 1.15), (38, 0.8), (47, 0.75), (58, 1.35),
+                                       (70, 1.2), (88, 1.0), (100, 0.85)]]
 # distance from camera (apparent size): tiny until the loop is done, then grows
-DIST_KEYS = [(0, 48), (58, 44), (100, 15), (126, 6.0), (150, 2.6)]
+DIST_KEYS = [(f * TS, d) for f, d in [(0, 48), (58, 44), (100, 15), (126, 6.0), (150, 2.6)]]
 # flip around the card's vertical axis, with wind-up and overshoot
-FLIP_KEYS = [(0, 0), (100, 0), (107, -20), (124, 194), (F_FLIP_END, 176), (140, 180), (150, 180)]
+FLIP_KEYS = [(f * TS, a) for f, a in [(0, 0), (100, 0), (107, -20), (124, 194), (132, 176), (140, 180), (150, 180)]]
 
 
 def pchip(keys):
@@ -422,12 +486,12 @@ def sample_motion():
         spin = 360 * loopp[f]                                    # card follows the loop
         # lean into the direction of travel (heading 0 = flying right, level)
         rel = heading[min(f, F_ARC_END)] - spin
-        fade_bank = 1 - smoothstep(F_ARC_END - 5, F_FLIP_END, f)
+        fade_bank = 1 - smoothstep(F_ARC_END - 5 * TS, F_FLIP_END, f)
         bank = max(-40, min(40, 0.5 * rel)) * fade_bank
-        flutter = 13 * (1 - smoothstep(88, 118, f))              # paper-like wobble
-        pitch = flutter * math.sin(2 * math.pi * f / 13)
-        yaw_wob = 0.8 * flutter * math.sin(2 * math.pi * f / 19 + 1.0)
-        stretch = 0.22 * spd[f] / spd[:F_ARC_END].max() * (1 - smoothstep(95, 118, f))
+        flutter = 13 * (1 - smoothstep(88 * TS, 118 * TS, f))              # paper-like wobble
+        pitch = flutter * math.sin(2 * math.pi * f / (13 * TS))
+        yaw_wob = 0.8 * flutter * math.sin(2 * math.pi * f / (19 * TS) + 1.0)
+        stretch = 0.22 * spd[f] / spd[:F_ARC_END].max() * (1 - smoothstep(95 * TS, 118 * TS, f))
         out.append((uv[f][0], uv[f][1], math.exp(dist(f)), spin + bank, pitch,
                     flip(f) + yaw_wob, stretch))
     return out
@@ -462,6 +526,35 @@ def fcurves_of(action):
 
 
 # ---------------------------------------------------------------- output
+def glb_steps(path, prefix):
+    """Fix-ups after export. The exporter bakes NLA animation as LINEAR. Drawing swaps are sampled every frame,
+    so switching their samplers to STEP is exact and stops half-scaled in-betweens."""
+    import json
+    import struct
+    with open(path, "rb") as fh:
+        data = fh.read()
+    jlen = struct.unpack_from("<I", data, 12)[0]
+    g = json.loads(data[20:20 + jlen])
+    for anim in g.get("animations", []):
+        for ch in anim["channels"]:
+            if g["nodes"][ch["target"]["node"]].get("name", "").startswith(prefix):
+                anim["samplers"][ch["sampler"]]["interpolation"] = "STEP"
+    # drawings and their parts sit at identity under Card_Root. Hidden drawings have scale 0 at
+    # export time, so the exporter's parent-inverse maths yields garbage: reset them to identity.
+    for nd in g["nodes"]:
+        if nd.get("name", "").startswith(prefix):
+            for i in [g["nodes"].index(nd)] + nd.get("children", []):
+                for key in ("translation", "rotation", "scale", "matrix"):
+                    g["nodes"][i].pop(key, None)
+    js = json.dumps(g, separators=(",", ":")).encode()
+    js += b" " * (-len(js) % 4)
+    rest = data[20 + jlen:]                              # BIN chunk, untouched
+    out = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + len(rest))
+    out += struct.pack("<II", len(js), 0x4E4F534A) + js + rest
+    with open(path, "wb") as fh:
+        fh.write(out)
+
+
 def save_and_export(scene):
     os.makedirs(os.path.dirname(BLEND_PATH), exist_ok=True)
     os.makedirs(os.path.dirname(GLB_PATH), exist_ok=True)
@@ -478,8 +571,10 @@ def save_and_export(scene):
         export_frame_range=True,
         export_force_sampling=True,
         export_anim_slide_to_zero=True,
+        export_animation_mode="NLA_TRACKS",  # same-named tracks merge: one clip "CardFlight"
         export_optimize_animation_size=False,
     )
+    glb_steps(GLB_PATH, "Card_Drawing_")
     # web preview: the same GLB as a JS module (the artifact host does not serve .glb)
     import base64
     with open(GLB_PATH, "rb") as fh:
