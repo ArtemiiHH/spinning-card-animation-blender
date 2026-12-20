@@ -4,6 +4,8 @@ A blue, hand-drawn card flies in from the left, rises toward the camera, flips 1
 
 ![Key frames 0, 20, 40, 60, 75, 90, 105, 125, 150](renders/contact_sheet.png)
 
+Preview video: [`renders/card_animation_preview.mp4`](renders/card_animation_preview.mp4) (960×540, Cycles, over the storyboard background).
+
 | File | What it is |
 |---|---|
 | `blender/card_animation.blend` | Editable scene (Blender 5.3): model, materials, lights, camera, animation |
