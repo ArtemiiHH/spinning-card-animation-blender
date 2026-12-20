@@ -299,33 +299,154 @@ def build():
 
 
 # ---------------------------------------------------------------- animation
-# frame: (location xyz, rotation xyz in degrees). Rotation mode ZXY =>
-#   Z (card's vertical axis, = glTF/Three.js local Y) applied first: the flip
-#   X: pitch, Y: roll in the screen plane (camera looks along +Y)
-KEYS = [
-    (0,   (-8.4, 8.0, -2.7), (10, -18, -30)),   # off-screen left, small, tilted
-    (30,  (-4.6, 4.5, -0.7), (8, -16, -18)),    # entering, partly cut by left edge
-    (60,  (-0.3, 0.5, 0.55), (6, -12, -5)),     # rising toward centre, larger
-    (105, (0.0, -3.6, 0.25), (3, -4, 180)),     # 180° flip finished
-    (150, (0.0, -7.4, 0.0), (0, 0, 180)),       # square to camera, fills viewport
-]
+# Draft 2: cartoon flight. The path is designed in SCREEN space (u, v in -1..1,
+# v up) plus a camera distance d, then converted to world space every frame.
+# Tweak the numbers below; the build bakes one key per frame on Card_Root.
+TAN_H = 18 / 50                     # camera: 36 mm sensor, 50 mm lens
+TAN_V = TAN_H * 9 / 16
+CAM_Y = -10.0
+
+START = (-1.25, -1.2)               # off-screen, bottom-left corner
+LOOP_C, LOOP_R = (-0.05, -0.30), 0.20         # loop-the-loop centre, radius (u units)
+ARC_C, ARC_R = (0.45, None), 0.32             # anticlockwise climb on the right
+ARC_END_DEG = 150                   # where the climb hands over to the flip
+CENTER = (0.0, 0.0)
+
+F_LOOP_IN, F_ARC_END, F_FLIP_END, F_END = 28, 100, 132, FRAME_END
+
+# path speed (relative) at frames: fast whoosh in, slower over the loop top
+SPEED_KEYS = [(0, 1.9), (18, 1.05), (28, 1.15), (38, 0.8), (47, 0.75), (58, 1.35),
+              (70, 1.2), (88, 1.0), (100, 0.85)]
+# distance from camera (apparent size): tiny until the loop is done, then grows
+DIST_KEYS = [(0, 48), (58, 44), (100, 15), (126, 6.0), (150, 2.6)]
+# flip around the card's vertical axis, with wind-up and overshoot
+FLIP_KEYS = [(0, 0), (100, 0), (107, -20), (124, 194), (F_FLIP_END, 176), (140, 180), (150, 180)]
+
+
+def pchip(keys):
+    """Monotone cubic through (x, y) keys: smooth, no overshoot beyond the keys."""
+    xs = np.array([k[0] for k in keys], float)
+    ys = np.array([k[1] for k in keys], float)
+    h = np.diff(xs)
+    dl = np.diff(ys) / h
+    m = np.zeros_like(ys)
+    for i in range(1, len(ys) - 1):
+        if dl[i - 1] * dl[i] > 0:
+            w1, w2 = 2 * h[i] + h[i - 1], h[i] + 2 * h[i - 1]
+            m[i] = (w1 + w2) / (w1 / dl[i - 1] + w2 / dl[i])
+    m[0], m[-1] = dl[0], dl[-1]
+
+    def f(x):
+        x = min(max(x, xs[0]), xs[-1])
+        i = min(np.searchsorted(xs, x, side="right") - 1, len(h) - 1)
+        t = (x - xs[i]) / h[i]
+        h00, h10 = 2 * t**3 - 3 * t**2 + 1, t**3 - 2 * t**2 + t
+        h01, h11 = -2 * t**3 + 3 * t**2, t**3 - t**2
+        return h00 * ys[i] + h10 * h[i] * m[i] + h01 * ys[i + 1] + h11 * h[i] * m[i + 1]
+    return f
+
+
+def smoothstep(e0, e1, x):
+    t = min(max((x - e0) / (e1 - e0), 0.0), 1.0)
+    return t * t * (3 - 2 * t)
+
+
+def build_path():
+    """Dense polyline in pixel space (1920x1080 frame, y up) + loop-progress per point."""
+    px = np.array([960.0, 540.0])
+    lr = np.array([LOOP_R, LOOP_R * 16 / 9])            # round in pixels
+    ar = np.array([ARC_R, ARC_R * 16 / 9])
+    lc = np.array(LOOP_C)
+    bottom = lc + np.array([0, -lr[1]])                 # loop entry/exit point
+    ac = np.array([ARC_C[0], bottom[1] + ar[1]])
+    pts, loop = [], []
+
+    s0 = np.array(START)                                # A: corner -> along the bottom
+    c1, c2 = s0 + np.array([0.25, 0.45]), bottom - np.array([0.55, 0.0])
+    for t in np.linspace(0, 1, 120, endpoint=False):
+        p = (1 - t)**3 * s0 + 3 * (1 - t)**2 * t * c1 + 3 * (1 - t) * t**2 * c2 + t**3 * bottom
+        pts.append(p); loop.append(0.0)
+    for t in np.linspace(0, 1, 240, endpoint=False):    # B: full loop-the-loop, anticlockwise
+        th = math.radians(-90 + 360 * t)
+        pts.append(lc + lr * np.array([math.cos(th), math.sin(th)])); loop.append(t)
+    start2 = np.array([ac[0], bottom[1]])
+    for t in np.linspace(0, 1, 40, endpoint=False):     # C: short run right
+        pts.append(bottom + (start2 - bottom) * t); loop.append(1.0)
+    for t in np.linspace(0, 1, 200):                    # D: anticlockwise climb on the right
+        th = math.radians(-90 + (ARC_END_DEG + 90) * t)
+        pts.append(ac + ar * np.array([math.cos(th), math.sin(th)])); loop.append(1.0)
+    pts = np.array(pts) * px
+    seg = np.r_[0, np.cumsum(np.linalg.norm(np.diff(pts, axis=0), axis=1))]
+    return pts, seg, np.array(loop)
+
+
+def sample_motion():
+    """Per-frame (u, v, d, roll_deg, pitch_deg, yaw_deg, stretch)."""
+    pts, seg, loop = build_path()
+    speed = pchip(SPEED_KEYS)
+    raw = np.array([speed(f) for f in range(F_ARC_END + 1)])
+    dist_along = np.r_[0, np.cumsum((raw[:-1] + raw[1:]) / 2)]
+    dist_along *= seg[-1] / dist_along[-1]              # arrive exactly at the arc end
+
+    def at(sv):
+        i = min(np.searchsorted(seg, sv, side="right") - 1, len(seg) - 2)
+        t = (sv - seg[i]) / (seg[i + 1] - seg[i])
+        return pts[i] + (pts[i + 1] - pts[i]) * t, loop[i] + (loop[i + 1] - loop[i]) * t
+
+    uv, loopp = [], []
+    for f in range(F_ARC_END + 1):
+        p, lp = at(dist_along[f])
+        uv.append(p / np.array([960.0, 540.0])); loopp.append(lp)
+    # E: hand over from the arc to the centre (Hermite, matching velocity), then hold centre
+    p0, v0 = uv[-1], (uv[-1] - uv[-2])
+    n1 = F_FLIP_END - F_ARC_END
+    for k in range(1, F_END - F_ARC_END + 1):
+        if k <= n1:
+            t = k / n1
+            h00, h10, h01 = 2*t**3 - 3*t**2 + 1, t**3 - 2*t**2 + t, -2*t**3 + 3*t**2
+            p = h00 * p0 + h10 * v0 * n1 + h01 * (np.array(CENTER) + [0, 0.03])
+        else:
+            t = smoothstep(F_FLIP_END, F_END, F_ARC_END + k)
+            p = np.array(CENTER) + [0, 0.03 * (1 - t)]
+        uv.append(p); loopp.append(1.0)
+    uv = np.array(uv)
+
+    vel = np.gradient(uv * np.array([960.0, 540.0]), axis=0)
+    heading = np.degrees(np.unwrap(np.arctan2(vel[:, 1], vel[:, 0])))
+    spd = np.linalg.norm(vel, axis=1)
+    dist = pchip([(f, math.log(d)) for f, d in DIST_KEYS])
+    flip = pchip(FLIP_KEYS)
+
+    out = []
+    for f in range(F_END + 1):
+        spin = 360 * loopp[f]                                    # card follows the loop
+        # lean into the direction of travel (heading 0 = flying right, level)
+        rel = heading[min(f, F_ARC_END)] - spin
+        fade_bank = 1 - smoothstep(F_ARC_END - 5, F_FLIP_END, f)
+        bank = max(-40, min(40, 0.5 * rel)) * fade_bank
+        flutter = 13 * (1 - smoothstep(88, 118, f))              # paper-like wobble
+        pitch = flutter * math.sin(2 * math.pi * f / 13)
+        yaw_wob = 0.8 * flutter * math.sin(2 * math.pi * f / 19 + 1.0)
+        stretch = 0.22 * spd[f] / spd[:F_ARC_END].max() * (1 - smoothstep(95, 118, f))
+        out.append((uv[f][0], uv[f][1], math.exp(dist(f)), spin + bank, pitch,
+                    flip(f) + yaw_wob, stretch))
+    return out
 
 
 def animate(root):
-    root.rotation_mode = "ZXY"
-    for f, loc, rot in KEYS:
-        root.location = loc
-        root.rotation_euler = tuple(math.radians(a) for a in rot)
-        root.keyframe_insert("location", frame=f)
-        root.keyframe_insert("rotation_euler", frame=f)
+    root.rotation_mode = "ZXY"     # Z (card's vertical axis) = flip, X = pitch, Y = screen roll
+    for f, (u, v, d, roll, pitch, yaw, st) in enumerate(sample_motion()):
+        root.location = (u * TAN_H * d, CAM_Y + d, v * TAN_V * d)
+        # Blender +Y roll is clockwise as seen by the camera, screen angles are anticlockwise
+        root.rotation_euler = (math.radians(pitch), math.radians(-roll), math.radians(yaw))
+        root.scale = (1 + st, 1, 1 / (1 + st))                  # squash & stretch
+        for path in ("location", "rotation_euler", "scale"):
+            root.keyframe_insert(path, frame=f)
     act = root.animation_data.action
     act.name = "CardFlight"
     for fc in fcurves_of(act):
         for kp in fc.keyframe_points:
-            kp.interpolation = "BEZIER"
-            kp.easing = "AUTO"
-            kp.handle_left_type = kp.handle_right_type = "AUTO_CLAMPED"
-        fc.update()
+            kp.interpolation = "LINEAR"     # one key per frame: the curve itself is the motion
 
 
 def fcurves_of(action):

@@ -32,12 +32,16 @@ check((sc.render.resolution_x, sc.render.resolution_y) == (1920, 1080), "16:9 19
 # 2. keyframes
 act = root.animation_data.action
 fcs = [fc for l in act.layers for s in l.strips for b in s.channelbags for fc in b.fcurves]
-print("action:", act.name)
+print("action:", act.name, [f"{fc.data_path}[{fc.array_index}]" for fc in fcs])
+check(len(fcs) == 9 and all(len(fc.keyframe_points) == 151 for fc in fcs), "9 channels (loc/rot/scale) x 151 keys on Card_Root")
+# smoothness: no jumps between consecutive frames
+jumps = []
 for fc in fcs:
-    print(f"  {fc.data_path}[{fc.array_index}]",
-          [(int(k.co.x), round(k.co.y if 'rot' not in fc.data_path else math.degrees(k.co.y), 2))
-           for k in fc.keyframe_points])
-check(len(fcs) == 6 and all(len(fc.keyframe_points) == 5 for fc in fcs), "6 channels x 5 keys on Card_Root")
+    ys = [k.co.y for k in fc.keyframe_points]
+    d = [abs(b - a) for a, b in zip(ys, ys[1:])]
+    dd = [abs(b - a) for a, b in zip(d, d[1:])]
+    jumps.append((fc.data_path, fc.array_index, round(max(dd), 3)))
+print("  max frame-to-frame velocity change:", jumps)
 check(all(o.animation_data is None for o in root.children), "children static (only parent animated)")
 cam_static = cam.animation_data is None
 check(cam_static, "camera has no animation")
@@ -89,13 +93,17 @@ for f in range(sc.frame_start, sc.frame_end + 1):
     min_frac.append((f, round(vis, 3), hits / 81, round(min(c.z for c in corners), 2)))
 
 for f, vis, cov, near in min_frac:
-    if f % 15 == 0 or f >= 145:
+    if f % 10 == 0:
         print(f"  frame {f:3d}: bbox-on-screen {vis:.3f}  viewport-covered {cov:.2f}  nearest depth {near}")
 check(min_frac[0][1] == 0, "frame 0: card fully outside the frame (left)")
 check(all(c[2] == 1.0 for c in min_frac if c[0] == 150), "frame 150: blue surface covers whole viewport incl. corners")
 check(min(c[3] for c in min_frac) > cd.clip_start, "card never crosses camera near clip")
-sc.frame_set(105)
-check(abs(math.degrees(root.rotation_euler.z) - 180) < 0.01, "flip complete (180 deg local Z) at frame 105")
+sc.frame_set(150)
+check(abs(math.degrees(root.rotation_euler.z) - 180) < 0.01 and abs(math.degrees(root.rotation_euler.x)) < 0.01
+      and min(math.degrees(root.rotation_euler.y) % 360, -math.degrees(root.rotation_euler.y) % 360) < 0.01 and max(abs(c - 1) for c in root.scale) < 1e-4,
+      "frame 150: flipped 180 deg, square to camera, unscaled")
+sc.frame_set(0)
+check(root.scale.x > 1.0, "squash & stretch active while flying")
 
 # 4. GLB contents
 with open(os.path.join(ROOT, "export", "card_animation.glb"), "rb") as fh:
@@ -120,7 +128,7 @@ if "--render" in sys.argv:
     sc.render.resolution_percentage = 50
     sc.cycles.samples = 16
     sc.cycles.device = "CPU"
-    for f in (0, 20, 40, 60, 75, 90, 105, 125, 150):
+    for f in (8, 22, 34, 44, 56, 76, 96, 114, 150):
         sc.frame_set(f)
         sc.render.filepath = os.path.join(out, f"frame_{f:03d}.png")
         bpy.ops.render.render(write_still=True)
