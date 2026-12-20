@@ -359,6 +359,12 @@ def save_and_export(scene):
         export_anim_slide_to_zero=True,
         export_optimize_animation_size=False,
     )
+    # web preview: the same GLB as a JS module (the artifact host does not serve .glb)
+    import base64
+    with open(GLB_PATH, "rb") as fh:
+        b64 = base64.b64encode(fh.read()).decode()
+    with open(os.path.join(ROOT, "viewer", "card_animation_glb.js"), "w") as fh:
+        fh.write(f'export default "{b64}";\n')
 
 
 if __name__ == "__main__":

@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card animation preview</title>
+<meta name="claude:search" content="A real-time player for a 5-second 3D animation of a hand-drawn blue payment card that flies in, flips and fills the screen. Play, pause, scrub frame by frame, change speed and jump to key moments. Works like a video player or animation timeline for a Three.js GLB model.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0d1220);--ink:light-dark(#111,#eef1f8);--mut:light-dark(#5b6170,#9aa3b8);--line:light-dark(#e3e5ea,#263049);--blue:#3663CE;--stage:#F1F0EC}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 40px}
+header{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 16px;margin-bottom:14px}
+h1{font-size:clamp(24px,4vw,36px);line-height:1.05;font-weight:800;margin:0}
+.ver{color:var(--mut);font-size:14px}
+#stage{position:relative;aspect-ratio:16/9;background:var(--stage);border-radius:10px;overflow:hidden}
+#stage canvas{display:block;width:100%;height:100%}
+#msg{position:absolute;inset:0;display:grid;place-items:center;color:#555;font-size:15px}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:14px}
+button,select{font:inherit;font-size:16px;min-height:44px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+#play{background:var(--blue);border-color:var(--blue);color:#fff;font-weight:600;min-width:96px}
+.time{font-variant-numeric:tabular-nums;font-weight:600}
+.time small{color:var(--mut);font-weight:400}
+.track{position:relative;margin-top:16px}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--blue);cursor:pointer}
+.marks{position:relative;height:56px}
+.marks button{position:absolute;transform:translateX(-50%);min-height:44px;padding:0 8px;font-size:13px;border:0;background:none;color:var(--mut);line-height:1.2;text-align:center;white-space:nowrap}
+.marks button b{display:block;color:var(--ink);font-size:14px}
+.marks button:first-child{transform:none}.marks button:last-child{transform:translateX(-100%)}
+.marks button.on b{color:var(--blue)}
+.hint{color:var(--mut);font-size:14px;margin-top:8px}
+@media (prefers-reduced-motion:reduce){*{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Card animation preview</h1>
+    <span class="ver" id="ver">Draft 1 · 5 s · 30 fps · 16:9</span>
+  </header>
+
+  <div id="stage"><div id="msg">Loading the card…</div></div>
+
+  <div class="bar">
+    <button id="play" type="button">Play</button>
+    <button id="prev" type="button" aria-label="Previous frame">◀ Frame</button>
+    <button id="next" type="button" aria-label="Next frame">Frame ▶</button>
+    <label>Speed
+      <select id="speed"><option value="0.25">0.25×</option><option value="0.5">0.5×</option><option value="1" selected>1×</option></select>
+    </label>
+    <label><input id="loop" type="checkbox" checked> Loop</label>
+    <span class="time" id="time">0.00 s <small>frame 0</small></span>
+  </div>
+
+  <div class="track">
+    <input id="scrub" type="range" min="0" max="150" step="1" value="0" aria-label="Timeline frame">
+    <div class="marks" id="marks"></div>
+  </div>
+  <p class="hint">Space plays or pauses, ← → step one frame. Tell Claude the time or frame number you want changed.</p>
+</main>
+
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+{
+  const FPS = 30, LAST = 150;
+  const KEYS = [[0,'Start','off-screen'],[30,'1 s','enter'],[60,'2 s','rise'],[105,'3.5 s','flip done'],[150,'5 s','full blue']];
+  const $ = id => document.getElementById(id);
+  const stage = $('stage'), msg = $('msg'), scrub = $('scrub');
+
+  $('marks').innerHTML = KEYS.map(([f, t, l]) =>
+    `<button type="button" data-f="${f}" style="left:${f / LAST * 100}%"><b>${t}</b>${l}</button>`).join('');
+
+  const renderer = new THREE.WebGLRenderer({ antialias: true });
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.toneMapping = THREE.NoToneMapping;
+  renderer.setClearColor(0xF1F0EC);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+  stage.prepend(renderer.domElement);
+
+  const scene = new THREE.Scene();
+  scene.add(new THREE.AmbientLight(0xffffff, 1.1));
+  const sun = new THREE.DirectionalLight(0xffffff, 0.9);
+  sun.position.set(-2, 6, 4);
+  scene.add(sun);
+
+  let camera, mixer, clip, frame = 0, playing = false, last = 0;
+
+  const size = () => {
+    const w = stage.clientWidth, h = Math.round(w * 9 / 16);
+    renderer.setSize(w, h, false);
+    if (camera) { camera.aspect = 16 / 9; camera.updateProjectionMatrix(); }
+    draw();
+  };
+  const ro = new ResizeObserver(size); ro.observe(stage);
+
+  function draw() {
+    if (!mixer) return;
+    mixer.setTime(Math.min(frame / FPS, clip.duration - 1e-4));
+    renderer.render(scene, camera);
+    const f = Math.round(frame);
+    scrub.value = f;
+    $('time').innerHTML = `${(frame / FPS).toFixed(2)} s <small>frame ${f}</small>`;
+    document.querySelectorAll('#marks button').forEach(b => b.classList.toggle('on', +b.dataset.f === f));
+  }
+
+  function setPlaying(p) {
+    playing = p;
+    $('play').textContent = p ? 'Pause' : 'Play';
+    if (p) { if (frame >= LAST) frame = 0; last = performance.now(); requestAnimationFrame(tick); }
+  }
+
+  function tick(now) {
+    if (!playing) return;
+    frame += (now - last) / 1000 * FPS * +$('speed').value;
+    last = now;
+    if (frame >= LAST) {
+      if ($('loop').checked) frame = 0; else { frame = LAST; setPlaying(false); }
+    }
+    draw();
+    requestAnimationFrame(tick);
+  }
+
+  const go = f => { setPlaying(false); frame = Math.max(0, Math.min(LAST, f)); draw(); };
+
+  $('play').addEventListener('click', () => setPlaying(!playing));
+  $('prev').addEventListener('click', () => go(Math.round(frame) - 1));
+  $('next').addEventListener('click', () => go(Math.round(frame) + 1));
+  scrub.addEventListener('input', () => go(+scrub.value));
+  $('marks').addEventListener('click', e => { const b = e.target.closest('button'); if (b) go(+b.dataset.f); });
+  addEventListener('keydown', e => {
+    if (e.target.matches('input[type=range],select')) return;
+    if (e.code === 'Space') { e.preventDefault(); setPlaying(!playing); }
+    if (e.key === 'ArrowLeft') go(Math.round(frame) - 1);
+    if (e.key === 'ArrowRight') go(Math.round(frame) + 1);
+  });
+
+  import('./card_animation_glb.js').then(({ default: b64 }) => {
+    const bin = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+    new GLTFLoader().parse(bin.buffer, '', gltf => {
+      scene.add(gltf.scene);
+      camera = gltf.cameras[0];
+      clip = gltf.animations[0];
+      mixer = new THREE.AnimationMixer(gltf.scene);
+      mixer.clipAction(clip).play();
+      msg.remove();
+      size();
+      setPlaying(true);
+    }, () => { msg.textContent = 'The card model could not be read.'; });
+  }).catch(() => { msg.textContent = 'The card model could not be loaded.'; });
+}
+</script>
+</body>
+</html>

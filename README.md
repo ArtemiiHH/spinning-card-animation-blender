@@ -67,7 +67,7 @@ new GLTFLoader().load('card_animation.glb', (gltf) => {
 
   const state = { t: 0 };
   gsap.to(state, {
-    t: clip.duration,
+    t: clip.duration - 1e-4,               // stay on the full-blue last frame
     ease: 'none',                            // the easing is already baked into the clip
     scrollTrigger: { trigger: '#card-section', start: 'top top', end: '+=2000', scrub: true, pin: true },
     onUpdate: () => { mixer.setTime(state.t); renderer.render(scene, camera); },
