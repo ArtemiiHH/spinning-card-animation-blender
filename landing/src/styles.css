@@ -47,11 +47,13 @@ mark{background:none;color:inherit;padding:0 .08em}
 .nav .btn{min-height:42px;padding:0 16px}
 
 /* hero (pinned; the card canvas is added on top by card-scroll.js) */
-.hero{height:100vh;padding:0;overflow:hidden;background:var(--paper);display:grid;place-items:center;text-align:center}
-.hero-copy{padding:110px 18px 0;will-change:opacity,transform}
-.hero-copy p{font-size:20px;max-width:40ch;margin:0 auto}
-.actions{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:26px 0 20px}
-.scroll-note{color:var(--blue)}
+.hero{height:100vh;padding:0;overflow:hidden;background:var(--paper);display:grid;align-items:center}
+.hero-copy{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center;width:100%;max-width:1240px;margin-inline:auto;padding:84px clamp(18px,3vw,40px) 0;will-change:opacity,transform}
+.hero-text h1{font-size:clamp(52px,min(6.6vw,15vh),88px)}
+.hero-text p{font-size:20px;max-width:40ch}
+.hero-art{display:block;width:100%;height:auto;max-height:68vh;object-fit:contain}
+.actions{display:flex;gap:16px;flex-wrap:wrap;margin:26px 0 20px}
+.scroll-note{position:absolute;inset:auto 0 28px;width:max-content;margin-inline:auto;color:var(--blue)}
 
 /* the card's own paper texture (paper_blue in card_animation.glb), for blue areas; it tiles seamlessly.
    The hero's end layer anchors the tile to its bottom edge so it runs on into the next section. */
@@ -113,6 +115,12 @@ footer a:hover{color:#fff}
 @media (max-width:860px){
   .nav nav,.signin{display:none}
   .nav .btn{margin-left:auto}
+  .hero-copy{grid-template-columns:minmax(0,1fr);gap:20px;text-align:center}
+  .hero-text p{margin-inline:auto}
+  .actions{justify-content:center;margin:20px 0 14px}
+  .hero-art{max-height:32vh}
+  .hero-copy{padding-bottom:56px}
+  .scroll-note{bottom:18px}
   .dev,.security{grid-template-columns:minmax(0,1fr)}
   .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
   .stats li{width:150px;height:130px}

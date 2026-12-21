@@ -1,6 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import drawnCards from '../assets/drawn-cards.png';
 
 gsap.registerPlugin(ScrollTrigger);
 const CARD_SRC = `${import.meta.env.BASE_URL}card_animation.glb`;
@@ -8,6 +9,7 @@ const CARD_SRC = `${import.meta.env.BASE_URL}card_animation.glb`;
 // Hero text timing, in animation progress (0..1; the whole pinned scroll is 3 screens long)
 const FADE_START = 0.12;    // fully visible until here
 const FADE_END = 0.26;      // gone by here
+const NOTE_GONE = 0.08;     // the scroll note is gone by here, before the card flies through its spot
 const TEXT_TRAVEL = 150;    // vh moved per unit of progress; 300 would match the page's scroll speed
 
 // The next section's text, which comes up from below once the card has turned the screen blue
@@ -36,6 +38,7 @@ function riseIn(copy) {
 export default function Hero({ nextCopy }) {
   const section = useRef(null);
   const copy = useRef(null);
+  const note = useRef(null);
 
   useEffect(() => {
     let card = null, stopRise = null, cancelled = false;
@@ -46,7 +49,8 @@ export default function Hero({ nextCopy }) {
       gsap, ScrollTrigger,
       scrollLength: '+=300%',
       endClass: 'blue-paper blue-paper-end',
-      onProgress: (p) => {                       // hero text rides up with the scroll, then fades
+      onProgress: (p) => {                       // hero text and picture ride up with the scroll, then fade
+        if (note.current) note.current.style.opacity = String(1 - Math.min(p / NOTE_GONE, 1));
         const s = copy.current?.style;
         if (!s) return;
         const t = Math.min(Math.max((p - FADE_START) / (FADE_END - FADE_START), 0), 1);
@@ -68,14 +72,17 @@ export default function Hero({ nextCopy }) {
     <div>
       <section ref={section} id="hero" className="hero" aria-label="Bluewire">
         <div ref={copy} className="hero-copy">
-          <h1 className="boil">Money on<br />the <mark data-sketch="highlight">wire.</mark></h1>
-          <p>Bluewire moves payments from card to bank, fast, for businesses of every size.</p>
-          <div className="actions">
-            <a className="btn btn-sun" href="#start" data-sketch="button">Get started</a>
-            <a className="btn" href="#sales" data-sketch="button">Talk to sales</a>
+          <div className="hero-text">
+            <h1 className="boil">Money on<br />the <mark data-sketch="highlight">wire.</mark></h1>
+            <p>Bluewire moves payments from card to bank, fast, for businesses of every size.</p>
+            <div className="actions">
+              <a className="btn btn-sun" href="#start" data-sketch="button">Get started</a>
+              <a className="btn" href="#sales" data-sketch="button">Talk to sales</a>
+            </div>
           </div>
-          <p className="note scroll-note">scroll ↓ watch it fly</p>
+          <img className="hero-art" src={drawnCards} width="710" height="605" alt="Two hand-drawn payment cards, one gold and one holographic" />
         </div>
+        <p ref={note} className="note scroll-note">scroll ↓ watch it fly</p>
       </section>
     </div>
   );
