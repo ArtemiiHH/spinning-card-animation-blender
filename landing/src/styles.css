@@ -19,15 +19,26 @@ section:not(.hero)>*{max-width:1240px;margin-inline:auto}
 /* sketchy layer drawn by Rough.js inside [data-sketch] elements */
 [data-sketch]{position:relative;isolation:isolate}
 .sketch{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);z-index:-1;pointer-events:none;overflow:visible;filter:url(#boil)}
+[data-still]>.sketch{filter:url(#still)}   /* same rough line, but it doesn't move */
 mark{background:none;color:inherit;padding:0 .08em}
 
 /* buttons */
 .btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;font-weight:800;font-size:17px;text-decoration:none;border-radius:6px}
 .btn:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
 .btn.big{min-height:60px;font-size:20px;padding:0 30px}
+/* hover: a second colour wipes in from the left while the button grows a little */
+.btn{--wipe:var(--sun);--wipe-text:var(--ink);transition:transform .3s cubic-bezier(.23,1,.32,1),color .2s ease-out}
+.btn-sun{--wipe:var(--blue);--wipe-text:#fff}
+.btn-wipe{color:var(--wipe);clip-path:inset(0 100% 0 0);transition:clip-path .35s cubic-bezier(.23,1,.32,1)}
+.btn:focus-visible{color:var(--wipe-text);transform:scale(1.05)}
+.btn:focus-visible .btn-wipe{clip-path:inset(0)}
+@media (hover:hover) and (pointer:fine){
+  .btn:hover{color:var(--wipe-text);transform:scale(1.05)}
+  .btn:hover .btn-wipe{clip-path:inset(0)}
+}
 
 /* nav */
-.nav{position:fixed;inset:12px 12px auto;z-index:20;display:flex;align-items:center;gap:18px;padding:8px 10px 8px 18px;background:var(--paper);border:2.5px solid var(--ink);border-radius:14px;max-width:1240px;margin:auto}
+.nav{position:fixed;inset:12px 12px auto;z-index:20;display:flex;align-items:center;gap:18px;padding:10px 12px 10px 20px;max-width:1240px;margin:auto}
 .logo{display:flex;align-items:center;gap:8px;font-family:"Bowlby One";font-size:22px;text-decoration:none;color:var(--blue)}
 .logo svg{width:40px;color:var(--ink)}
 .nav nav{display:flex;gap:18px;margin-left:12px}
@@ -42,9 +53,14 @@ mark{background:none;color:inherit;padding:0 .08em}
 .actions{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:26px 0 20px}
 .scroll-note{color:var(--blue)}
 
+/* the card's own paper texture (paper_blue in card_animation.glb), for blue areas; it tiles seamlessly.
+   The hero's end layer anchors the tile to its bottom edge so it runs on into the next section. */
+.blue-paper{background:var(--blue) url(./assets/paper-blue.webp) 0 0/1400px}
+.blue-paper-end{background-position:0 100%}
+
 /* blue handoff */
-.handoff{background:var(--blue);color:#fff}
-.handoff .lead{color:#e2e8fb}
+.handoff{color:#fff}
+.handoff .lead{color:#e2e8fb;max-width:none}
 .stats{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:28px 44px;margin:48px auto 16px}
 .stats li{display:grid;place-items:center;text-align:center;width:180px;height:150px;padding:10px}
 .stats b{font-family:"Bowlby One";font-size:38px;line-height:1;font-weight:400}
@@ -101,4 +117,8 @@ footer a:hover{color:#fff}
   .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
   .stats li{width:150px;height:130px}
 }
-@media (prefers-reduced-motion:reduce){.boil,.sketch,.shield{filter:none}}
+@media (prefers-reduced-motion:reduce){
+  .boil,.sketch,[data-still]>.sketch,.shield{filter:none}
+  .btn,.btn-wipe{transition:none}
+  .btn:hover,.btn:focus-visible{transform:none}
+}

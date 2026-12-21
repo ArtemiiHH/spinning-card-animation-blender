@@ -1,15 +1,17 @@
 // Everything below the hero. Names, figures and prices are placeholders, labelled as such.
 
-export function Handoff() {
+export function Handoff({ copyRef }) {
   const stats = [['135+', 'currencies'], ['1 day', 'to your bank'], ['99.99%', 'uptime goal']];
   return (
-    <section className="handoff">
-      <h2 className="boil">One wire for<br />every payment.</h2>
-      <p className="lead">Cards, wallets, bank transfers and payouts in one account, with one API and one dashboard.</p>
-      <ul className="stats">
-        {stats.map(([b, s]) => <li key={s} data-sketch="circle" data-stroke="#ffffff"><b>{b}</b><span>{s}</span></li>)}
-      </ul>
-      <p className="note sample">sample figures for this mock-up</p>
+    <section className="handoff blue-paper">
+      <div ref={copyRef}>
+        <h2 className="boil">One wire for<br />every payment.</h2>
+        <p className="lead">Cards, wallets, bank transfers and payouts in one account, with one API and one dashboard.</p>
+        <ul className="stats">
+          {stats.map(([b, s]) => <li key={s} data-sketch="circle" data-stroke="#ffffff"><b>{b}</b><span>{s}</span></li>)}
+        </ul>
+        <p className="note sample">sample figures for this mock-up</p>
+      </div>
     </section>
   );
 }

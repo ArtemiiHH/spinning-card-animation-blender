@@ -22,6 +22,7 @@ export async function initCardScroll({
   scrollLength = '+=300%',          // GSAP: how long the pinned scroll lasts
   scrub = 0.6,                      // GSAP: seconds of smoothing (true = none)
   endColor = '#3663CE',             // blue the animation ends on; used to fill any screen shape
+  endClass = '',                    // CSS class that styles the end layer instead of `endColor` (e.g. a texture)
   minWidthShare = 0.6,              // on portrait screens show at least this share of the width
   maxPixelRatio = 2,
   onProgress = null,                // (progress 0..1) => void
@@ -38,7 +39,9 @@ export async function initCardScroll({
   Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', maxWidth: 'none', margin: '0', display: 'block', pointerEvents: 'none' });
   renderer.domElement.setAttribute('aria-hidden', 'true');
   const fill = document.createElement('div');
-  Object.assign(fill.style, { position: 'absolute', inset: '0', background: endColor, opacity: '0', maxWidth: 'none', margin: '0', pointerEvents: 'none' });
+  Object.assign(fill.style, { position: 'absolute', inset: '0', opacity: '0', maxWidth: 'none', margin: '0', pointerEvents: 'none' });
+  if (endClass) fill.className = endClass;
+  else fill.style.background = endColor;
   stage.append(renderer.domElement, fill);
 
   // --- scene

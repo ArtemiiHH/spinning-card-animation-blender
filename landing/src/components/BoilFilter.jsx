@@ -15,6 +15,11 @@ export default function BoilFilter() {
         <feTurbulence ref={noise} type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="1" />
         <feDisplacementMap in="SourceGraphic" scale="3" />
       </filter>
+      {/* the same wobble, frozen */}
+      <filter id="still">
+        <feTurbulence type="fractalNoise" baseFrequency="0.025" numOctaves="2" seed="1" />
+        <feDisplacementMap in="SourceGraphic" scale="3" />
+      </filter>
     </svg>
   );
 }

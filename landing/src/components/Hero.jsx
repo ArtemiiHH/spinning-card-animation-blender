@@ -5,35 +5,63 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 gsap.registerPlugin(ScrollTrigger);
 const CARD_SRC = `${import.meta.env.BASE_URL}card_animation.glb`;
 
+// Hero text timing, in animation progress (0..1; the whole pinned scroll is 3 screens long)
+const FADE_START = 0.12;    // fully visible until here
+const FADE_END = 0.26;      // gone by here
+const TEXT_TRAVEL = 150;    // vh moved per unit of progress; 300 would match the page's scroll speed
+
+// The next section's text, which comes up from below once the card has turned the screen blue
+const LIFT = 45;            // vh the text is pulled up over the hero's blue ending
+const RISE = 20;            // vh it starts lower than that, so it rises a bit faster than the scroll
+
+// Created only once the hero is pinned: without the pin, the lifted text would cover the hero.
+function riseIn(copy) {
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  copy.style.marginTop = `-${LIFT}vh`;
+  const tl = gsap.timeline({
+    // from the card covering the screen (9vh before the pin ends) until the text is well in view
+    scrollTrigger: { trigger: copy.parentElement, start: 'top 109%', end: 'top 55%', scrub: 0.6, invalidateOnRefresh: true },
+  });
+  tl.fromTo(copy, { y: () => (calm ? 0 : innerHeight * RISE / 100) }, { y: 0, ease: 'none', duration: 1 }, 0)
+    .fromTo(copy, { autoAlpha: 0 }, { autoAlpha: 1, ease: 'none', duration: 0.15 }, 0);
+  return () => {
+    tl.scrollTrigger?.kill();
+    tl.kill();
+    gsap.set(copy, { clearProps: 'all' });
+  };
+}
+
 // Homepage hero: the card animation, pinned at the top of the page and scrubbed by scroll.
-// It ends full blue, and the next section (<Handoff>) is the same blue.
-export default function Hero() {
+// It ends full blue, and the next section (<Handoff>) continues the same blue paper.
+export default function Hero({ nextCopy }) {
   const section = useRef(null);
   const copy = useRef(null);
 
   useEffect(() => {
-    let card = null, cancelled = false;
+    let card = null, stopRise = null, cancelled = false;
     // three.js is loaded in its own chunk so the page shell paints first
     import('../lib/card-scroll.js').then(({ initCardScroll }) => initCardScroll({
       section: section.current,
       src: CARD_SRC,
       gsap, ScrollTrigger,
       scrollLength: '+=300%',
-      endColor: '#3663CE',
-      onProgress: (p) => {                       // hero text clears the way for the card
-        const t = Math.min(p / 0.12, 1), s = copy.current?.style;
+      endClass: 'blue-paper blue-paper-end',
+      onProgress: (p) => {                       // hero text rides up with the scroll, then fades
+        const s = copy.current?.style;
         if (!s) return;
-        s.opacity = String(1 - t);
-        s.transform = `translateY(${-40 * t}px)`;
+        const t = Math.min(Math.max((p - FADE_START) / (FADE_END - FADE_START), 0), 1);
+        s.opacity = String(1 - t * t * (3 - 2 * t));
+        s.transform = `translateY(${-Math.min(p, FADE_END) * TEXT_TRAVEL}vh)`;
         s.visibility = t >= 1 ? 'hidden' : 'visible';
       },
     })).then((c) => {
       if (cancelled) return c.destroy();
       card = c;
+      if (nextCopy.current) stopRise = riseIn(nextCopy.current);
       ScrollTrigger.refresh();
     }).catch((e) => console.error('Card animation failed to load', e));
-    return () => { cancelled = true; card?.destroy(); };
-  }, []);
+    return () => { cancelled = true; stopRise?.(); card?.destroy(); };
+  }, [nextCopy]);
 
   // GSAP wraps the pinned section in a spacer, so React owns only the outer div
   return (

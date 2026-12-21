@@ -8,14 +8,15 @@ import { useSketches } from './lib/sketch.js';
 
 export default function App() {
   const root = useRef(null);
+  const handoffCopy = useRef(null);      // the hero lifts this text in over its blue ending
   useSketches(root);                     // Rough.js outlines for every [data-sketch] element
   return (
     <div ref={root}>
       <BoilFilter />
       <Nav />
       <main id="top">
-        <Hero />
-        <Handoff />
+        <Hero nextCopy={handoffCopy} />
+        <Handoff copyRef={handoffCopy} />
         <Logos />
         <Features />
         <Developers />
