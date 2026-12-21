@@ -445,12 +445,11 @@ TILT_TOWARD = 0.75                  # share of the true 3D travel angle
 TILT_MAX = 42                       # degrees
 BANK_PER_DEG = 3.5                  # bank degrees per degree/frame of turning
 BANK_MAX = 30
-TILT_FADE = (round(92 * TS), round(103 * TS))   # tilts gone before the flips
-# flip: 2.5 fast turns around the card's vertical axis (ends on the blue back), with a
-# quick wind-up, a spin that speeds up then slows, a small overshoot and a settle
-FLIP_KEYS = [(f * TS, a) for f, a in [(0, 0), (100, 0), (104, -25), (108, 40), (113, 300), (118, 600),
-                                      (123, 820), (127, 905), (131, 918), (135, 896), (140, 900), (150, 900)]]
-FLIP_TILT = 10                      # degrees of coin-like wobble while spinning
+TILT_FADE = (round(86 * TS), round(98 * TS))    # tilts gone before the flips start (frame 200)
+# flip: 2.5 fast turns around the card's vertical axis (ends on the blue back): starts from
+# rest, speeds up then slows, a small overshoot and a settle. Nothing else tilts meanwhile.
+FLIP_KEYS = [(f * TS, a) for f, a in [(0, 0), (100, 0), (106, 60), (111, 300), (116, 600),
+                                      (121, 820), (125, 905), (129, 918), (133, 896), (138, 900), (150, 900)]]
 
 
 def pchip(keys):
@@ -593,10 +592,8 @@ def sample_motion():
 
     out = []
     for f in range(F_END + 1):
-        flutter = 6 * (1 - smoothstep(88 * TS, 118 * TS, f))     # gentle paper wobble
+        flutter = 6 * (1 - smoothstep(84 * TS, 98 * TS, f))      # gentle paper wobble, still before the flips
         pitch = flutter * math.sin(2 * math.pi * f / (13 * TS))
-        spin = min(max((f - 104 * TS) / (31 * TS), 0.0), 1.0)          # 0..1 through the flips
-        pitch += FLIP_TILT * math.sin(math.pi * spin) * math.sin(math.pi * spin * 2.5)
         yaw_wob = 0.6 * flutter * math.sin(2 * math.pi * f / (19 * TS) + 1.0)
         stretch = 0.18 * spd[f] / spd[:F_ARC_END].max() * (1 - smoothstep(95 * TS, 118 * TS, f))
         # wind lines: longer the faster it flies, gone before the flip
