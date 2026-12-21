@@ -437,8 +437,11 @@ WIND_LINES = [(0.62, 0.15, 1.15, 0.07), (0.10, 0.05, 1.85, 0.085),
 WIND_FADE = (round(92 * TS), round(99 * TS))   # wind gone before the grow + flip
 # distance from camera (apparent size) by frame; "loop_end" is filled in from the timing
 DIST_KEYS_SPEC = [(0, 48), ("loop_end", 44), (F_ARC_END, 15), (126 * TS, 6.0), (FRAME_END, 2.6)]
-# flip around the card's vertical axis, with wind-up and overshoot
-FLIP_KEYS = [(f * TS, a) for f, a in [(0, 0), (100, 0), (107, -20), (124, 194), (132, 176), (140, 180), (150, 180)]]
+# flip: 2.5 fast turns around the card's vertical axis (ends on the blue back), with a
+# quick wind-up, a spin that speeds up then slows, a small overshoot and a settle
+FLIP_KEYS = [(f * TS, a) for f, a in [(0, 0), (100, 0), (104, -25), (108, 40), (113, 300), (118, 600),
+                                      (123, 820), (127, 905), (131, 918), (135, 896), (140, 900), (150, 900)]]
+FLIP_TILT = 10                      # degrees of coin-like wobble while spinning
 
 
 def pchip(keys):
@@ -561,6 +564,8 @@ def sample_motion():
     for f in range(F_END + 1):
         flutter = 6 * (1 - smoothstep(88 * TS, 118 * TS, f))     # gentle paper wobble
         pitch = flutter * math.sin(2 * math.pi * f / (13 * TS))
+        spin = min(max((f - 104 * TS) / (31 * TS), 0.0), 1.0)          # 0..1 through the flips
+        pitch += FLIP_TILT * math.sin(math.pi * spin) * math.sin(math.pi * spin * 2.5)
         yaw_wob = 0.6 * flutter * math.sin(2 * math.pi * f / (19 * TS) + 1.0)
         stretch = 0.18 * spd[f] / spd[:F_ARC_END].max() * (1 - smoothstep(95 * TS, 118 * TS, f))
         # wind lines: longer the faster it flies, gone before the flip

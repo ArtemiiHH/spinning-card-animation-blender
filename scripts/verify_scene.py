@@ -124,9 +124,9 @@ check(min_frac[0][1] == 0, "frame 0: card fully outside the frame (left)")
 check(all(c[2] == 1.0 for c in min_frac if c[0] >= 290), "frames 290-300: blue surface covers whole viewport incl. corners")
 check(min(c[3] for c in min_frac) > cd.clip_start, "card never crosses camera near clip")
 sc.frame_set(300)
-check(abs(math.degrees(root.rotation_euler.z) - 180) < 0.01 and abs(math.degrees(root.rotation_euler.x)) < 0.01
+check(abs((math.degrees(root.rotation_euler.z) - 180 + 180) % 360 - 180) < 0.01 and abs(math.degrees(root.rotation_euler.x)) < 0.01
       and min(math.degrees(root.rotation_euler.y) % 360, -math.degrees(root.rotation_euler.y) % 360) < 0.01 and max(abs(c - 1) for c in root.scale) < 1e-4,
-      "frame 300: flipped 180 deg, square to camera, unscaled")
+      "frame 300: blue back to camera (flips end on 180 mod 360), square, unscaled")
 sc.frame_set(0)
 check(root.scale.x > 1.0, "squash & stretch active while flying")
 
