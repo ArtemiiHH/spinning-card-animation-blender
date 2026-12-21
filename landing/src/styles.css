@@ -1,0 +1,104 @@
+:root{--paper:#F1F0EC;--blue:#3663CE;--ink:#151515;--sun:#FFD43B;--chip:#E0CD96;--sky:#A9BEF4}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:80px}
+body{margin:0;background:var(--paper);color:var(--ink);font:17px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+h1,h2,.giant{font-family:"Bowlby One",Impact,sans-serif;font-weight:400;text-transform:uppercase;line-height:.92;margin:0 0 18px;letter-spacing:.005em}
+h1{font-size:clamp(52px,10vw,140px)}
+h2{font-size:clamp(40px,6.5vw,88px)}
+h2.small{font-size:clamp(28px,4vw,48px)}
+h3{font-size:22px;line-height:1.15;margin:14px 0 6px}
+p{margin:0}
+.lead{font-size:19px;max-width:52ch}
+.boil{filter:url(#boil)}
+.note{font-family:"Gochi Hand",cursive;font-size:24px;line-height:1.1;transform:rotate(-3deg);display:inline-block}
+.sample{font-size:19px;opacity:.75}
+section{padding:clamp(64px,10vw,140px) clamp(18px,5vw,64px);position:relative}
+section:not(.hero)>*{max-width:1240px;margin-inline:auto}
+
+/* sketchy layer drawn by Rough.js inside [data-sketch] elements */
+[data-sketch]{position:relative;isolation:isolate}
+.sketch{position:absolute;inset:-6px;width:calc(100% + 12px);height:calc(100% + 12px);z-index:-1;pointer-events:none;overflow:visible;filter:url(#boil)}
+mark{background:none;color:inherit;padding:0 .08em}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;min-height:48px;padding:0 22px;font-weight:800;font-size:17px;text-decoration:none;border-radius:6px}
+.btn:focus-visible,a:focus-visible{outline:3px solid var(--blue);outline-offset:4px}
+.btn.big{min-height:60px;font-size:20px;padding:0 30px}
+
+/* nav */
+.nav{position:fixed;inset:12px 12px auto;z-index:20;display:flex;align-items:center;gap:18px;padding:8px 10px 8px 18px;background:var(--paper);border:2.5px solid var(--ink);border-radius:14px;max-width:1240px;margin:auto}
+.logo{display:flex;align-items:center;gap:8px;font-family:"Bowlby One";font-size:22px;text-decoration:none;color:var(--blue)}
+.logo svg{width:40px;color:var(--ink)}
+.nav nav{display:flex;gap:18px;margin-left:12px}
+.nav nav a,.signin{text-decoration:none;font-weight:600}
+.signin{margin-left:auto}
+.nav .btn{min-height:42px;padding:0 16px}
+
+/* hero (pinned; the card canvas is added on top by card-scroll.js) */
+.hero{height:100vh;padding:0;overflow:hidden;background:var(--paper);display:grid;place-items:center;text-align:center}
+.hero-copy{padding:110px 18px 0;will-change:opacity,transform}
+.hero-copy p{font-size:20px;max-width:40ch;margin:0 auto}
+.actions{display:flex;gap:16px;justify-content:center;flex-wrap:wrap;margin:26px 0 20px}
+.scroll-note{color:var(--blue)}
+
+/* blue handoff */
+.handoff{background:var(--blue);color:#fff}
+.handoff .lead{color:#e2e8fb}
+.stats{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:28px 44px;margin:48px auto 16px}
+.stats li{display:grid;place-items:center;text-align:center;width:180px;height:150px;padding:10px}
+.stats b{font-family:"Bowlby One";font-size:38px;line-height:1;font-weight:400}
+.stats span{font-family:"Gochi Hand";font-size:22px}
+
+/* logos */
+.logos{text-align:center}
+.logos ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:18px 46px;font-size:26px;margin:30px auto 18px;opacity:.85}
+
+/* features */
+.features .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:34px;margin-top:40px}
+.features article{padding:26px 24px 28px;background:#fff;transform:rotate(var(--r,0));border-radius:8px}
+.features article svg:not(.sketch){width:80px;height:56px}
+.features article p{color:#333}
+
+/* developers */
+.dev{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);gap:48px;align-items:center}
+.dev .lead{margin-bottom:26px}
+.code-wrap{position:relative}
+pre{margin:0;padding:26px 24px;color:#f1f0ec;font:15px/1.6 ui-monospace,"SF Mono",Menlo,monospace;overflow-x:auto;border-radius:8px;transform:rotate(.8deg)}
+pre .c{color:#9aa0ad}pre .k{color:var(--sky)}pre .s{color:var(--sun)}pre .n{color:#f4a3c0}
+.arrow-note{position:absolute;right:6%;bottom:-44px;color:var(--blue)}
+
+/* security */
+.security{display:grid;grid-template-columns:auto minmax(0,1fr);gap:56px;align-items:center;background:#fff}
+.shield{width:min(220px,40vw);filter:url(#boil)}
+.pills{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:14px 18px;margin:26px 0 0}
+.pills li{padding:8px 16px;font-weight:600}
+
+/* pricing */
+.pricing article{max-width:560px;padding:40px 36px;text-align:center;background:#fff;transform:rotate(var(--r));border-radius:8px}
+.price{font-size:22px;margin:4px 0 6px}
+.price b{font-family:"Bowlby One";font-size:64px;font-weight:400;color:var(--blue)}
+.price span{display:block;color:#555}
+.pricing .btn{margin-top:22px}
+.pricing .sample{display:block;width:max-content;margin:6px auto 0}
+
+/* closer */
+.closer{text-align:center;padding-bottom:110px}
+.giant{font-size:min(23vw,330px);margin:0 auto 10px;max-width:none;color:var(--blue);-webkit-text-stroke:5px var(--ink);paint-order:stroke fill}
+
+/* footer */
+footer{background:var(--ink);color:#d9d9d4;padding:60px clamp(18px,5vw,64px) 30px}
+.cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:28px;max-width:1240px;margin:0 auto}
+footer h4{font-family:"Bowlby One";font-weight:400;color:#fff;margin:0 0 10px;font-size:18px}
+footer a{display:block;text-decoration:none;padding:4px 0;color:#d9d9d4}
+footer a:hover{color:#fff}
+.small{font-size:14px;max-width:1240px;margin:40px auto 0;color:#9a9a96}
+
+@media (max-width:860px){
+  .nav nav,.signin{display:none}
+  .nav .btn{margin-left:auto}
+  .dev,.security{grid-template-columns:minmax(0,1fr)}
+  .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .stats li{width:150px;height:130px}
+}
+@media (prefers-reduced-motion:reduce){.boil,.sketch,.shield{filter:none}}

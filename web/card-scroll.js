@@ -35,10 +35,10 @@ export async function initCardScroll({
   renderer.toneMapping = THREE.NoToneMapping;
   renderer.setClearColor(0x000000, 0);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxPixelRatio));
-  Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', display: 'block' });
+  Object.assign(renderer.domElement.style, { position: 'absolute', inset: '0', width: '100%', height: '100%', maxWidth: 'none', margin: '0', display: 'block', pointerEvents: 'none' });
   renderer.domElement.setAttribute('aria-hidden', 'true');
   const fill = document.createElement('div');
-  Object.assign(fill.style, { position: 'absolute', inset: '0', background: endColor, opacity: '0', pointerEvents: 'none' });
+  Object.assign(fill.style, { position: 'absolute', inset: '0', background: endColor, opacity: '0', maxWidth: 'none', margin: '0', pointerEvents: 'none' });
   stage.append(renderer.domElement, fill);
 
   // --- scene

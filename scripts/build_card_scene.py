@@ -712,6 +712,8 @@ def save_and_export(scene):
     # website package: web/ holds the scroll module, a demo page and this GLB
     import shutil
     shutil.copyfile(GLB_PATH, os.path.join(ROOT, "web", "card_animation.glb"))
+    os.makedirs(os.path.join(ROOT, "landing", "public"), exist_ok=True)   # Bluewire landing page (Vite public/)
+    shutil.copyfile(GLB_PATH, os.path.join(ROOT, "landing", "public", "card_animation.glb"))
     # web preview: the same GLB as a JS module (the artifact host does not serve .glb)
     import base64
     with open(GLB_PATH, "rb") as fh:

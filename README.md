@@ -9,6 +9,8 @@ Real-time preview: `viewer/index.html` (Three.js; `viewer/card_animation_glb.js`
 | File | What it is |
 |---|---|
 | `web/` | **For the website:** scroll-driven player (`card-scroll.js`), the GLB and a demo page. See [`web/README.md`](web/README.md) |
+| `landing/` | **Bluewire landing page** (React + Vite): hand-drawn style, the card animation as the pinned homepage hero. `npm install && npm run dev` |
+| `docs/` | [`bluewire-landing-page.md`](docs/bluewire-landing-page.md): tech stack and build brief for the landing page |
 | `blender/card_animation.blend` | Editable scene (Blender 5.3): model, materials, lights, camera, animation |
 | `export/card_animation.glb` | Animated GLB for Three.js (textures embedded, camera included) |
 | `scripts/build_card_scene.py` | Rebuilds the scene from scratch, saves the .blend, exports the GLB |
@@ -48,6 +50,14 @@ The GLB has one clip, `CardFlight`, that holds both the flight and the drawing s
 ## Website (scroll-driven)
 
 Use the ready-made package in [`web/`](web/README.md): `initCardScroll({ section, gsap, ScrollTrigger })` pins a section and plays the animation with the scroll, forward and back. It fills any screen shape with the end blue and only renders on scroll.
+
+## Landing page
+
+```bash
+cd landing && npm install && npm run dev
+```
+
+`npm run build` writes a static site to `landing/dist/`. How it is built: [`docs/bluewire-landing-page.md`](docs/bluewire-landing-page.md).
 
 ## Rebuild
 
