@@ -435,8 +435,17 @@ ROLL_DAMPING = 0.55                 # 1 = no overshoot
 WIND_LINES = [(0.62, 0.15, 1.15, 0.07), (0.10, 0.05, 1.85, 0.085),
               (-0.45, 0.22, 1.3, 0.07), (0.36, 1.45, 0.45, 0.055)]
 WIND_FADE = (round(92 * TS), round(99 * TS))   # wind gone before the grow + flip
-# distance from camera (apparent size) by frame; "loop_end" is filled in from the timing
-DIST_KEYS_SPEC = [(0, 48), ("loop_end", 44), (F_ARC_END, 15), (126 * TS, 6.0), (FRAME_END, 2.6)]
+# distance from camera (apparent size) by frame; "loop_start"/"loop_end" come from the timing.
+# Starts far away and comes toward the screen as it flies right along the bottom.
+DIST_KEYS_SPEC = [(0, 95), ("loop_start", 42), ("loop_end", 38), (F_ARC_END, 15), (126 * TS, 6.0), (FRAME_END, 2.6)]
+LOOP_DEPTH = 0.3                    # loop tilted in depth: up to 30% further away over the top
+# 3D tilt while flying: the nose turns toward the screen when the card comes closer (around its
+# vertical axis = Three.js Y), and the card banks its top/bottom edges into turns
+TILT_TOWARD = 0.75                  # share of the true 3D travel angle
+TILT_MAX = 42                       # degrees
+BANK_PER_DEG = 3.5                  # bank degrees per degree/frame of turning
+BANK_MAX = 30
+TILT_FADE = (round(92 * TS), round(103 * TS))   # tilts gone before the flips
 # flip: 2.5 fast turns around the card's vertical axis (ends on the blue back), with a
 # quick wind-up, a spin that speeds up then slows, a small overshoot and a settle
 FLIP_KEYS = [(f * TS, a) for f, a in [(0, 0), (100, 0), (104, -25), (108, 40), (113, 300), (118, 600),
@@ -555,8 +564,30 @@ def sample_motion():
 
     vel = np.gradient(px, axis=0)
     spd = np.linalg.norm(vel, axis=1)
-    dist = pchip([(loop_end_f if f == "loop_end" else f, math.log(d)) for f, d in DIST_KEYS_SPEC])
+    loop_start_f = float(np.interp(marks["entry_end"], s, t_of_s))
+    named = {"loop_start": loop_start_f, "loop_end": loop_end_f}
+    dist = pchip([(named.get(f, f), math.log(d)) for f, d in DIST_KEYS_SPEC])
+    d_arr = np.array([math.exp(dist(f)) for f in range(F_END + 1)])
+    # loop tilted in depth: further away over the top, back at the bottom (zero slope at both ends)
+    for f in range(F_ARC_END + 1):
+        q = (s_of_f[f] - marks["entry_end"]) / (marks["loop_end"] - marks["entry_end"])
+        if 0 < q < 1:
+            d_arr[f] *= 1 + LOOP_DEPTH * (1 - math.cos(2 * math.pi * q)) / 2
+
+    # true 3D velocity: screen motion in world units + motion toward the camera
+    world = np.stack([uv[:, 0] * TAN_H * d_arr, d_arr, uv[:, 1] * TAN_V * d_arr], 1)
+    wv = np.gradient(world, axis=0)
+    toward = np.degrees(np.arctan2(-wv[:, 1], np.hypot(wv[:, 0], wv[:, 2])))
+    turn = np.gradient(roll)
+    tilt_fade = np.array([1 - smoothstep(*TILT_FADE, f) for f in range(F_END + 1)])
+    yaw3d = np.clip(TILT_TOWARD * toward, -TILT_MAX, TILT_MAX) * tilt_fade
+    bank = np.clip(BANK_PER_DEG * turn, -BANK_MAX, BANK_MAX) * tilt_fade
+    # soften: 5-frame moving average, so the tilts ease in and out
+    kern = np.ones(5) / 5
+    yaw3d = np.convolve(np.pad(yaw3d, 2, mode="edge"), kern, "valid")
+    bank = np.convolve(np.pad(bank, 2, mode="edge"), kern, "valid")
     flip = pchip(FLIP_KEYS)
+    print(f"tilt: toward-screen {yaw3d.min():.0f}..{yaw3d.max():.0f} deg, bank {bank.min():.0f}..{bank.max():.0f} deg")
     print(f"timing: loop {np.interp(ENTRY_LEN, s, t_of_s):.0f}-{loop_end_f:.0f}, climb to {F_ARC_END}, "
           f"flip done {F_FLIP_END}, end {F_END}; roll {h_end:.0f} -> {target}")
 
@@ -570,8 +601,9 @@ def sample_motion():
         stretch = 0.18 * spd[f] / spd[:F_ARC_END].max() * (1 - smoothstep(95 * TS, 118 * TS, f))
         # wind lines: longer the faster it flies, gone before the flip
         wind = 1.3 * smoothstep(0.3, 1.0, spd[f] / spd[:F_ARC_END].max()) * (1 - smoothstep(*WIND_FADE, f))
-        out.append((uv[f][0], uv[f][1], math.exp(dist(f)), roll[f], pitch,
-                    flip(f) + yaw_wob, stretch, wind))
+        # Blender: -Z turns the nose (+X) toward the camera; -X tilts the top edge away
+        out.append((uv[f][0], uv[f][1], d_arr[f], roll[f], pitch - bank[f],
+                    flip(f) + yaw_wob - yaw3d[f], stretch, wind))
     return out
 
 
