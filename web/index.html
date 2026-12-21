@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Card scroll animation demo</title>
+<meta name="claude:search" content="A scrolling web page where a hand-drawn blue payment card flies in from a corner, does a loop-the-loop, climbs, flips and fills the screen as you scroll, then hands over to a blue section. Scrolling back plays it in reverse. A scroll-driven 3D animation demo built with Three.js and GSAP ScrollTrigger.">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;800&display=swap" rel="stylesheet">
+<style>
+:root{--paper:#F1F0EC;--blue:#3663CE;--ink:#151515}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;font:17px/1.55 "Schibsted Grotesk",system-ui,sans-serif;color:var(--ink);background:var(--paper);overflow-x:clip}
+section{min-height:100vh;padding:clamp(24px,6vw,80px);display:grid;align-content:center}
+h1,h2{font-weight:800;line-height:1.05;margin:0 0 12px}
+h1{font-size:clamp(36px,7vw,64px)}h2{font-size:clamp(30px,5vw,48px)}
+p{max-width:60ch;margin:0}
+.hero p,.cue{color:#555}
+.cue{margin-top:28px;font-size:15px}
+/* the pinned animation section: full viewport, same paper colour as the hero */
+#card{padding:0;height:100vh;background:var(--paper);overflow:hidden}
+.next{background:var(--blue);color:#fff}
+.next p{color:#dfe6fa}
+</style>
+</head>
+<body>
+<section class="hero">
+  <h1>Pay your way</h1>
+  <p>A hand-drawn card flies in, loops, flips and fills the screen as you scroll. Scroll back up and it plays in reverse.</p>
+  <p class="cue">Scroll down ↓</p>
+</section>
+
+<section id="card" aria-label="Animated payment card"></section>
+
+<section class="next">
+  <h2>Next section</h2>
+  <p>The animation ends on a full-screen blue that matches this section's background, so the handoff is seamless.</p>
+</section>
+
+<script type="importmap">
+{"imports":{
+  "three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/",
+  "gsap":"https://cdn.jsdelivr.net/npm/gsap@3.13.0/index.js",
+  "gsap/ScrollTrigger":"https://cdn.jsdelivr.net/npm/gsap@3.13.0/ScrollTrigger.js"
+}}
+</script>
+<script type="module">
+import { gsap } from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { initCardScroll } from './card-scroll.js';
+
+window.cardScroll = await initCardScroll({
+  section: document.getElementById('card'),
+  src: 'card_animation.glb',
+  gsap, ScrollTrigger,
+  scrollLength: '+=300%',   // 3 screen heights of scrolling for the 10 s animation
+});
+</script>
+</body>
+</html>

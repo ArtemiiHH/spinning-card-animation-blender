@@ -8,6 +8,7 @@ Real-time preview: `viewer/index.html` (Three.js; `viewer/card_animation_glb.js`
 
 | File | What it is |
 |---|---|
+| `web/` | **For the website:** scroll-driven player (`card-scroll.js`), the GLB and a demo page. See [`web/README.md`](web/README.md) |
 | `blender/card_animation.blend` | Editable scene (Blender 5.3): model, materials, lights, camera, animation |
 | `export/card_animation.glb` | Animated GLB for Three.js (textures embedded, camera included) |
 | `scripts/build_card_scene.py` | Rebuilds the scene from scratch, saves the .blend, exports the GLB |
@@ -44,47 +45,9 @@ Materials are flat: Principled BSDF with matching emission, so they export as gl
 
 The GLB has one clip, `CardFlight`, that holds both the flight and the drawing swaps. A fix-up runs after export (`glb_steps`). The exporter mis-computes the drawing groups' transforms under animated or zero-scaled parents, so each group's track is rewritten exactly from the swap sequence: one `STEP` scale track per group. Their parts are reset to identity.
 
-## Three.js + GSAP ScrollTrigger
+## Website (scroll-driven)
 
-```js
-import * as THREE from 'three';
-import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
-gsap.registerPlugin(ScrollTrigger);
-
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
-renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.setSize(innerWidth, innerHeight);
-document.body.appendChild(renderer.domElement);
-
-const scene = new THREE.Scene();
-scene.add(new THREE.AmbientLight(0xffffff, 1.5));
-
-new GLTFLoader().load('card_animation.glb', (gltf) => {
-  scene.add(gltf.scene);
-  const camera = gltf.cameras[0];            // the exact Blender framing
-  camera.aspect = innerWidth / innerHeight;  // keep 16:9 or wider so the end frame stays covered
-  camera.updateProjectionMatrix();
-
-  const mixer = new THREE.AnimationMixer(gltf.scene);
-  const clip = gltf.animations[0];           // "CardFlight", 10 s (flight + drawing swaps)
-  const action = mixer.clipAction(clip);
-  action.play();
-  action.paused = true;
-
-  const state = { t: 0 };
-  gsap.to(state, {
-    t: clip.duration - 1e-4,               // stay on the full-blue last frame
-    ease: 'none',                            // the easing is already baked into the clip
-    scrollTrigger: { trigger: '#card-section', start: 'top top', end: '+=2000', scrub: true, pin: true },
-    onUpdate: () => { mixer.setTime(state.t); renderer.render(scene, camera); },
-  });
-  renderer.render(scene, camera);
-});
-```
-
-The end frame is covered at 16:9 and wider. For taller (portrait) viewports, raise the camera's FOV or move the last keyframe closer to the camera.
+Use the ready-made package in [`web/`](web/README.md): `initCardScroll({ section, gsap, ScrollTrigger })` pins a section and plays the animation with the scroll, forward and back. It fills any screen shape with the end blue and only renders on scroll.
 
 ## Rebuild
 

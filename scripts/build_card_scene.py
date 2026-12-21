@@ -709,6 +709,9 @@ def save_and_export(scene):
         export_optimize_animation_size=False,
     )
     glb_steps(GLB_PATH, ("Card_Drawing_", "Wind_Drawing_"))
+    # website package: web/ holds the scroll module, a demo page and this GLB
+    import shutil
+    shutil.copyfile(GLB_PATH, os.path.join(ROOT, "web", "card_animation.glb"))
     # web preview: the same GLB as a JS module (the artifact host does not serve .glb)
     import base64
     with open(GLB_PATH, "rb") as fh:
