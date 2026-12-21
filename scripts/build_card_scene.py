@@ -292,9 +292,21 @@ def build():
     for i in range(DRAWINGS):
         drawings.append(build_drawing(chr(65 + i), i, root, m_blue, m_edge, m_ink, m_chip, m_stripe))
 
-    animate(root)
+    # wind lines: own rig so they don't flip or flutter with the card
+    wind_root = bpy.data.objects.new("Wind_Root", None)
+    wind_root.empty_display_type, wind_root.empty_display_size = "PLAIN_AXES", 0.4
+    scene.collection.objects.link(wind_root)
+    wind_anchor = bpy.data.objects.new("Wind_Anchor", None)     # sits at the card's back edge
+    wind_anchor.empty_display_type, wind_anchor.empty_display_size = "SINGLE_ARROW", 0.3
+    scene.collection.objects.link(wind_anchor)
+    wind_anchor.parent = wind_root
+    wind_anchor.location = (-CARD_W / 2 - 0.08, 0.08, 0)        # behind the card, a bit further back
+    winds = [build_wind(chr(65 + i), i, wind_anchor, m_ink) for i in range(DRAWINGS)]
+
+    animate(root, wind_root, wind_anchor)
     animate_boil(drawings)
-    for ob in [root] + drawings:             # one NLA track per object, same name => one glTF clip
+    animate_boil(winds)                      # same sequence: wind boils with the card drawing
+    for ob in [root] + drawings + [wind_root, wind_anchor] + winds:   # same track name => one glTF clip
         act = ob.animation_data.action
         track = ob.animation_data.nla_tracks.new()
         track.name = "CardFlight"
@@ -331,6 +343,33 @@ def build_drawing(tag, seed, root, m_blue, m_edge, m_ink, m_chip, m_stripe):
     tilt = random.uniform(-0.02, 0.02) * x
     stripe_line = stripe_line + np.stack([np.zeros_like(x), bow + tilt], 1) + np.array([-0.35, -0.42])
     slab(f"Card_Stripe_{tag}", stripe_line, yf - 2 * LAYER, yf - LAYER, m_stripe, None, grp, (CARD_W, CARD_H))
+    return grp
+
+
+def build_wind(tag, seed, anchor, m_ink):
+    """One hand-drawn set of wind streaks: tapered ink strokes trailing to -X."""
+    rnd = random.Random(500 + seed * 31)
+    grp = bpy.data.objects.new(f"Wind_Drawing_{tag}", None)
+    grp.empty_display_type, grp.empty_display_size = "PLAIN_AXES", 0.2
+    bpy.context.collection.objects.link(grp)
+    grp.parent = anchor
+    for j, (z0, gap, length, width) in enumerate(WIND_LINES):
+        z0 += rnd.uniform(-0.04, 0.04)
+        length *= rnd.uniform(0.9, 1.1)
+        bow = rnd.uniform(-0.06, 0.06)
+        n = 36
+        t = np.linspace(0, 1, n)
+        x = -(gap + rnd.uniform(-0.04, 0.04)) - length * t
+        z = z0 + bow * np.sin(math.pi * t) + 0.012 * np.sin(2 * math.pi * (2.5 * t + rnd.random()))
+        w = width * np.clip(4 * t * (1 - t), 0, 1) ** 0.45 * (1.15 - 0.45 * t)   # brush taper
+        w = np.maximum(w, 0.002)
+        bm = bmesh.new()
+        top = [bm.verts.new((x[i], 0, z[i] + w[i] / 2)) for i in range(n)]
+        bot = [bm.verts.new((x[i], 0, z[i] - w[i] / 2)) for i in range(n)]
+        for i in range(n - 1):
+            bm.faces.new((bot[i], bot[i + 1], top[i + 1], top[i]))       # faces the camera (-Y)
+        bm.normal_update()
+        mesh_obj(f"Wind_Line_{tag}{j + 1}", bm, [m_ink], grp)
     return grp
 
 
@@ -384,8 +423,18 @@ CENTER = (0.0, 0.0)
 
 F_ARC_END, F_FLIP_END, F_END = round(100 * TS), round(132 * TS), FRAME_END
 
-# speed along the path (relative, by path fraction): calm, a touch slower over the loop top
-SPEED_BY_PATH = [(0.0, 1.2), (0.25, 1.05), (0.38, 0.85), (0.5, 1.0), (0.62, 1.05), (0.85, 1.0), (1.0, 0.85)]
+# cartoon timing: speed (relative) at points along the path. Whips into the loop, eases off
+# over the top, slows right down on the way out, then picks up again for the climb.
+SPEED_PLAN = [("start", 0.95), ("entry_mid", 1.15), ("entry_end", 1.65), ("loop_q1", 1.8),
+              ("loop_top", 1.25), ("loop_q3", 0.72), ("loop_end", 0.5), ("climb_start", 0.85),
+              ("climb_mid", 1.25), ("end", 0.9)]
+# rotation follow-through: the card's turn trails the path a little and overshoots when it slows
+ROLL_SPRING = 0.12                  # stiffness per frame^2 (higher = tighter follow)
+ROLL_DAMPING = 0.55                 # 1 = no overshoot
+# wind lines behind the card: (height, gap behind card, length, width) in card units
+WIND_LINES = [(0.62, 0.15, 1.15, 0.07), (0.10, 0.05, 1.85, 0.085),
+              (-0.45, 0.22, 1.3, 0.07), (0.36, 1.45, 0.45, 0.055)]
+WIND_FADE = (round(92 * TS), round(99 * TS))   # wind gone before the grow + flip
 # distance from camera (apparent size) by frame; "loop_end" is filled in from the timing
 DIST_KEYS_SPEC = [(0, 48), ("loop_end", 44), (F_ARC_END, 15), (126 * TS, 6.0), (FRAME_END, 2.6)]
 # flip around the card's vertical axis, with wind-up and overshoot
@@ -422,7 +471,7 @@ def smoothstep(e0, e1, x):
 
 def build_path():
     """Dense path in pixels from a smooth heading curve. Returns points, arc length, heading
-    (unwrapped degrees) and the arc length where the loop ends."""
+    (unwrapped degrees) and named arc-length landmarks."""
     l1, l2 = ENTRY_LEN, ENTRY_LEN + 2 * math.pi * LOOP_R
     l3 = l2 + MID_LEN
     lc = CLIMB_R * math.radians(CLIMB_TURN)
@@ -438,14 +487,34 @@ def build_path():
     step = s[1] - s[0]
     d = np.stack([np.cos(th), np.sin(th)], 1) * step
     pts = np.array(START_PX) + np.r_[np.zeros((1, 2)), np.cumsum(d[:-1], 0)]
-    return pts, s, head, l2
+    marks = {"start": 0.0, "entry_mid": l1 / 2, "entry_end": l1,
+             "loop_q1": l1 + (l2 - l1) * 0.25, "loop_top": l1 + (l2 - l1) * 0.5,
+             "loop_q3": l1 + (l2 - l1) * 0.75, "loop_end": l2, "climb_start": l3,
+             "climb_mid": l3 + lc / 2, "end": l3 + lc}
+    return pts, s, head, marks
+
+
+def spring_follow(target):
+    """Damped spring chasing the target angle: follow-through and a little overshoot.
+    The leftover error is eased out over the hold so the last frame lands exactly."""
+    k, c = ROLL_SPRING, 2 * ROLL_DAMPING * math.sqrt(ROLL_SPRING)
+    x, v, out = target[0], target[1] - target[0], []
+    for tgt in target:
+        out.append(x)
+        v += k * (tgt - x) - c * v
+        x += v
+    out = np.array(out)
+    err = out - target
+    for f in range(F_FLIP_END, F_END + 1):
+        out[f] -= err[f] * smoothstep(F_FLIP_END, F_END - 4 * TS, f)
+    return out
 
 
 def sample_motion():
-    """Per-frame (u, v, d, roll_deg, pitch_deg, yaw_deg, stretch)."""
-    pts, s, head, loop_end_s = build_path()
-    total = s[-1]
-    speed = pchip([(q * total, v) for q, v in SPEED_BY_PATH])
+    """Per-frame (u, v, d, roll_deg, pitch_deg, yaw_deg, stretch, wind)."""
+    pts, s, head, marks = build_path()
+    loop_end_s = marks["loop_end"]
+    speed = pchip([(marks[name], v) for name, v in SPEED_PLAN])
     inv_v = np.array([1 / speed(x) for x in s])
     t_of_s = np.r_[0, np.cumsum((inv_v[:-1] + inv_v[1:]) / 2 * np.diff(s))]
     t_of_s *= F_ARC_END / t_of_s[-1]                     # path takes frames 0..F_ARC_END
@@ -479,7 +548,7 @@ def sample_motion():
         T = F_FLIP_END - F_ARC_END + 8 * TS
         h00, h10, h01 = 2*t**3 - 3*t**2 + 1, t**3 - 2*t**2 + t, -2*t**3 + 3*t**2
         roll_t.append(h00 * h_end + h10 * rate * T + h01 * target)
-    roll = np.r_[hd, roll_t]
+    roll = spring_follow(np.r_[hd, roll_t])
 
     vel = np.gradient(px, axis=0)
     spd = np.linalg.norm(vel, axis=1)
@@ -494,25 +563,34 @@ def sample_motion():
         pitch = flutter * math.sin(2 * math.pi * f / (13 * TS))
         yaw_wob = 0.6 * flutter * math.sin(2 * math.pi * f / (19 * TS) + 1.0)
         stretch = 0.18 * spd[f] / spd[:F_ARC_END].max() * (1 - smoothstep(95 * TS, 118 * TS, f))
+        # wind lines: longer the faster it flies, gone before the flip
+        wind = 1.3 * smoothstep(0.3, 1.0, spd[f] / spd[:F_ARC_END].max()) * (1 - smoothstep(*WIND_FADE, f))
         out.append((uv[f][0], uv[f][1], math.exp(dist(f)), roll[f], pitch,
-                    flip(f) + yaw_wob, stretch))
+                    flip(f) + yaw_wob, stretch, wind))
     return out
 
 
-def animate(root):
+def animate(root, wind_root, wind_anchor):
     root.rotation_mode = "ZXY"     # Z (card's vertical axis) = flip, X = pitch, Y = screen roll
-    for f, (u, v, d, roll, pitch, yaw, st) in enumerate(sample_motion()):
+    for f, (u, v, d, roll, pitch, yaw, st, wind) in enumerate(sample_motion()):
         root.location = (u * TAN_H * d, CAM_Y + d, v * TAN_V * d)
+        # wind follows the card's position and screen roll only (stays flat to the camera)
+        wind_root.location = root.location
+        wind_root.rotation_euler = (0, math.radians(-roll), 0)
+        wind_anchor.scale = (wind, 1, 1)                        # lines stretch with speed
+        for ob, paths in ((wind_root, ("location", "rotation_euler")), (wind_anchor, ("scale",))):
+            for path in paths:
+                ob.keyframe_insert(path, frame=f)
         # Blender +Y roll is clockwise as seen by the camera, screen angles are anticlockwise
         root.rotation_euler = (math.radians(pitch), math.radians(-roll), math.radians(yaw))
         root.scale = (1 + st, 1, 1 / (1 + st))                  # squash & stretch
         for path in ("location", "rotation_euler", "scale"):
             root.keyframe_insert(path, frame=f)
-    act = root.animation_data.action
-    act.name = "CardFlight"
-    for fc in fcurves_of(act):
-        for kp in fc.keyframe_points:
-            kp.interpolation = "LINEAR"     # one key per frame: the curve itself is the motion
+    for ob, nm in ((root, "CardFlight"), (wind_root, "WindFollow"), (wind_anchor, "WindStretch")):
+        ob.animation_data.action.name = nm
+        for fc in fcurves_of(ob.animation_data.action):
+            for kp in fc.keyframe_points:
+                kp.interpolation = "LINEAR"     # one key per frame: the curve itself is the motion
 
 
 def fcurves_of(action):
@@ -529,20 +607,48 @@ def fcurves_of(action):
 
 # ---------------------------------------------------------------- output
 def glb_steps(path, prefix):
-    """Fix-ups after export. The exporter bakes NLA animation as LINEAR. Drawing swaps are sampled every frame,
-    so switching their samplers to STEP is exact and stops half-scaled in-betweens."""
+    """Fix-ups after export, for the drawing groups (names starting with `prefix`).
+
+    The exporter bakes NLA animation as LINEAR, and for groups under an animated or
+    zero-scaled parent it mis-computes their local transforms (scales of 16, wild
+    translations). Their animation is fully known, so rewrite it exactly: only a scale
+    track, 1 when the drawing is shown and 0 when hidden, with STEP interpolation.
+    Their rest transforms, and those of their parts, are reset to identity."""
     import json
     import struct
     with open(path, "rb") as fh:
         data = fh.read()
     jlen = struct.unpack_from("<I", data, 12)[0]
     g = json.loads(data[20:20 + jlen])
+    blen = struct.unpack_from("<I", data, 20 + jlen)[0]
+    binary = bytearray(data[28 + jlen:28 + jlen + blen])
+    seq = boil_sequence()
+
+    def view(acc_i, comps):
+        a = g["accessors"][acc_i]
+        bv = g["bufferViews"][a["bufferView"]]
+        off = bv.get("byteOffset", 0) + a.get("byteOffset", 0)
+        return np.frombuffer(binary, np.float32, a["count"] * comps, off).reshape(a["count"], comps)
+
+    is_group = lambda ch: g["nodes"][ch["target"]["node"]].get("name", "").startswith(prefix)
     for anim in g.get("animations", []):
-        for ch in anim["channels"]:
-            if g["nodes"][ch["target"]["node"]].get("name", "").startswith(prefix):
-                anim["samplers"][ch["sampler"]]["interpolation"] = "STEP"
-    # drawings and their parts sit at identity under Card_Root. Hidden drawings have scale 0 at
-    # export time, so the exporter's parent-inverse maths yields garbage: reset them to identity.
+        keep = [ch for ch in anim["channels"] if not (is_group(ch) and ch["target"]["path"] != "scale")]
+        used = sorted({ch["sampler"] for ch in keep})
+        remap = {old: new for new, old in enumerate(used)}
+        anim["samplers"] = [anim["samplers"][i] for i in used]
+        for ch in keep:
+            ch["sampler"] = remap[ch["sampler"]]
+        anim["channels"] = keep
+        for ch in keep:
+            if not is_group(ch):
+                continue
+            smp = anim["samplers"][ch["sampler"]]
+            smp["interpolation"] = "STEP"
+            idx = ord(g["nodes"][ch["target"]["node"]]["name"][-1]) - 65
+            frames = np.rint(view(smp["input"], 1)[:, 0] * FPS).astype(int)
+            vals = np.array([[1.0] * 3 if seq[min(f, FRAME_END)] == idx else [0.0] * 3 for f in frames], np.float32)
+            out = view(smp["output"], 3)
+            binary[out.ctypes.data - np.frombuffer(binary, np.uint8).ctypes.data:][:vals.nbytes] = vals.tobytes()
     for nd in g["nodes"]:
         if nd.get("name", "").startswith(prefix):
             for i in [g["nodes"].index(nd)] + nd.get("children", []):
@@ -550,11 +656,10 @@ def glb_steps(path, prefix):
                     g["nodes"][i].pop(key, None)
     js = json.dumps(g, separators=(",", ":")).encode()
     js += b" " * (-len(js) % 4)
-    rest = data[20 + jlen:]                              # BIN chunk, untouched
-    out = struct.pack("<III", 0x46546C67, 2, 12 + 8 + len(js) + len(rest))
-    out += struct.pack("<II", len(js), 0x4E4F534A) + js + rest
+    tail = bytes(data[28 + jlen + blen:])
+    out = struct.pack("<II", len(js), 0x4E4F534A) + js + struct.pack("<II", blen, 0x004E4942) + bytes(binary) + tail
     with open(path, "wb") as fh:
-        fh.write(out)
+        fh.write(struct.pack("<III", 0x46546C67, 2, 12 + len(out)) + out)
 
 
 def save_and_export(scene):
@@ -576,7 +681,7 @@ def save_and_export(scene):
         export_animation_mode="NLA_TRACKS",  # same-named tracks merge: one clip "CardFlight"
         export_optimize_animation_size=False,
     )
-    glb_steps(GLB_PATH, "Card_Drawing_")
+    glb_steps(GLB_PATH, ("Card_Drawing_", "Wind_Drawing_"))
     # web preview: the same GLB as a JS module (the artifact host does not serve .glb)
     import base64
     with open(GLB_PATH, "rb") as fh:

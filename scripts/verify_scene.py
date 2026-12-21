@@ -54,6 +54,17 @@ check(all(len(v) == 1 for v in shown), "exactly one drawing visible on every fra
 swaps = sum(1 for a, b in zip(shown, shown[1:]) if a != b)
 print("  drawing per frame (first 30):", "".join(v[0] for v in shown[:30]), " swaps:", swaps)
 check(swaps >= 95, "drawings keep swapping for the whole animation")
+wind_anchor = bpy.data.objects["Wind_Anchor"]
+winds = sorted([o for o in wind_anchor.children if o.name.startswith("Wind_Drawing_")], key=lambda o: o.name)
+check(len(winds) == 4 and all(3 <= len(w.children) <= 4 for w in winds), "4 drawn wind sets, 3-4 lines each")
+wind_amt, wind_sync = [], True
+for f in range(sc.frame_start, sc.frame_end + 1):
+    sc.frame_set(f)
+    wind_amt.append(wind_anchor.scale.x)
+    wind_sync &= [w.name[-1] for w in winds if w.scale.x > 0.5] == shown[f - sc.frame_start]
+check(wind_sync, "wind lines boil in step with the card drawing")
+print("  wind length by second:", [round(wind_amt[i], 2) for i in range(0, 301, 30)])
+check(max(wind_amt[:180]) > 1.0 and all(w < 1e-6 for w in wind_amt[200:]), "wind stretches when fast, gone from frame 200")
 cam_static = cam.animation_data is None
 check(cam_static, "camera has no animation")
 
@@ -139,9 +150,9 @@ check(abs(times["max"][0] - 10.0) < 1e-3 and times["count"] == 301, "GLB: 10.0 s
 anims = g["animations"]
 check(len(anims) == 1, "GLB: one clip (flight + drawing swaps) for scroll scrubbing")
 boil = [(g["nodes"][c["target"]["node"]]["name"], a["samplers"][c["sampler"]]["interpolation"])
-        for a in anims for c in a["channels"] if g["nodes"][c["target"]["node"]]["name"].startswith("Card_Drawing_")]
+        for a in anims for c in a["channels"] if g["nodes"][c["target"]["node"]]["name"].startswith(("Card_Drawing_", "Wind_Drawing_"))]
 print("GLB animations:", [a["name"] for a in anims], "boil samplers:", boil)
-check(len(boil) == 4 and all(i == "STEP" for _, i in boil), "GLB: drawing swaps exported as STEP (no in-between scaling)")
+check(len(boil) == 8 and all(i == "STEP" for _, i in boil), "GLB: drawing swaps exported as STEP, one scale track per group")
 check(len(g.get("images", [])) == 2, "GLB: paper textures embedded")
 parts = [g["nodes"][c] for k in kids for c in [g["nodes"].index(k)] + k.get("children", [])]
 check(all(not any(x in n for x in ("translation", "rotation", "scale", "matrix")) for n in parts),
