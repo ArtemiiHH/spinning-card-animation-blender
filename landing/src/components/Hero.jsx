@@ -24,7 +24,7 @@ function riseIn(copy) {
   copy.style.marginTop = `-${LIFT}vh`;
   const tl = gsap.timeline({
     // from the card covering the screen (9vh before the pin ends) until the text is well in view
-    scrollTrigger: { trigger: copy.parentElement, start: 'top 109%', end: 'top 55%', scrub: 0.6, invalidateOnRefresh: true },
+    scrollTrigger: { trigger: copy.closest('section'), start: 'top 109%', end: 'top 55%', scrub: 0.6, invalidateOnRefresh: true },
   });
   tl.fromTo(copy, { y: () => (calm ? 0 : innerHeight * RISE / 100) }, { y: 0, ease: 'none', duration: 1 }, 0)
     .fromTo(copy, { autoAlpha: 0 }, { autoAlpha: 1, ease: 'none', duration: 0.15 }, 0);

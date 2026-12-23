@@ -80,10 +80,13 @@ mark{background:none;color:inherit;padding:0 .08em}
 .blue-paper-end{background-position:0 100%}
 
 /* blue handoff */
-.handoff{color:#fff;padding-bottom:0}
-.handoff .lead{color:#e2e8fb;max-width:none}
-/* huge card, cut off by the section's bottom edge: the slot shows its top half, just past the card number */
-.handoff>.card-peek{--w:min(94vw,1500px);width:var(--w);max-width:none;margin:clamp(40px,6vw,88px) 0 0 calc(50% - var(--w)/2);aspect-ratio:1081/353;overflow:hidden}
+/* one centred column, exactly as wide as the heading; the text and card below it take that width */
+.handoff{color:#fff;padding-bottom:0;text-align:center}
+.handoff-column{width:fit-content;display:flex;flex-direction:column;justify-content:flex-end}   /* flex-end: the card always meets the section's bottom edge, even when the lifted heading takes up no height */
+.handoff .lead,.card-peek{width:0;min-width:100%}
+.handoff .lead{color:#e2e8fb;max-width:none;text-wrap:balance}
+/* card cut off by the section's bottom edge: the slot shows its top half, just past the card number */
+.card-peek{flex:none;margin-top:clamp(40px,6vw,88px);aspect-ratio:1081/353;overflow:hidden}
 .card-peek img{display:block;width:100%;height:auto;transform:translateY(60%);transition:transform 1.2s cubic-bezier(.22,1,.36,1)}
 .card-peek.in img{transform:none}
 

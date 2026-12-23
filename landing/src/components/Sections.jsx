@@ -19,12 +19,14 @@ export function Handoff({ copyRef }) {
 
   return (
     <section className="handoff blue-paper">
-      <div ref={copyRef}>
-        <h2 className="boil">One wire for<br />every payment.</h2>
-        <p className="lead">Cards, wallets, bank transfers and payouts in one account, with one API and one dashboard.</p>
-      </div>
-      <div ref={peek} className="card-peek">
-        <img src={holoCard} width="1081" height="624" alt="Hand-drawn holographic payment card" />
+      <div className="handoff-column">
+        <div ref={copyRef}>
+          <h2 className="boil">One wire for<br />every payment.</h2>
+          <p className="lead">Cards, wallets, bank transfers and payouts in one account, with one API and one dashboard.</p>
+        </div>
+        <div ref={peek} className="card-peek">
+          <img src={holoCard} width="1081" height="624" alt="Hand-drawn holographic payment card" />
+        </div>
       </div>
     </section>
   );
