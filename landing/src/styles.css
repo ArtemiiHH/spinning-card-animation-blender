@@ -49,7 +49,7 @@ mark{background:none;color:inherit;padding:0 .08em}
 /* hero (pinned; the card canvas is added on top by card-scroll.js) */
 .hero{height:100vh;padding:0;overflow:hidden;background:var(--paper);display:grid;align-items:center;isolation:isolate}
 /* paper background: each photo shows for one --flip, then the next; steps(1) makes it a hard cut */
-.hero-paper{--flip:.15s;position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.15}   /* opacity: how strongly the photos show over the plain paper colour */
+.hero-paper{--flip:.15s;position:absolute;inset:0;z-index:-1;pointer-events:none;opacity:.25}   /* opacity: how strongly the photos show over the plain paper colour */
 .hero-paper>div{position:absolute;inset:0;background:center/cover;animation:paper-flip calc(var(--flip)*3) steps(1,end) infinite}
 .hero-paper>div:nth-child(2){animation-delay:calc(var(--flip)*-2)}
 .hero-paper>div:nth-child(3){animation-delay:calc(var(--flip)*-1)}
