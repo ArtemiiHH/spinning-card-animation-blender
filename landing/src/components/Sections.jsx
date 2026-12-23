@@ -66,7 +66,7 @@ const LOGOS = [
 export function Logos() {
   return (
     <section className="logos" aria-label="Customers">
-      <h2 className="boil small">Teams getting paid<br />with Bluewire</h2>
+      <h2 className="boil small">Teams getting paid<br />with <span className="brand">Bluewire</span></h2>
       {/* a tilted band with drawn lines along it; inside, two identical halves: the strip slides
           left by one half, then starts over unseen */}
       <div className="banner" data-sketch="lines">

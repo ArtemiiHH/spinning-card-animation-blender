@@ -103,6 +103,7 @@ mark{background:none;color:inherit;padding:0 .08em}
 
 /* logos */
 .logos{text-align:center;overflow-x:clip}   /* clip: the tilted banner is wider than the screen */
+.brand{color:var(--blue)}   /* the logo's blue */
 /* the band runs past both screen edges, so its tilted ends are never seen */
 .logos>.banner{max-width:none;margin:56px calc(-1*clamp(18px,5vw,64px) - 60px) 44px;rotate:-3deg}
 .logos>.note{margin-top:32px}   /* extra room below the tilted banner */
