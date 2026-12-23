@@ -47,7 +47,13 @@ mark{background:none;color:inherit;padding:0 .08em}
 .nav .btn{min-height:42px;padding:0 16px}
 
 /* hero (pinned; the card canvas is added on top by card-scroll.js) */
-.hero{height:100vh;padding:0;overflow:hidden;background:var(--paper);display:grid;align-items:center}
+.hero{height:100vh;padding:0;overflow:hidden;background:var(--paper);display:grid;align-items:center;isolation:isolate}
+/* paper background: each photo shows for one --flip, then the next; steps(1) makes it a hard cut */
+.hero-paper{--flip:.15s;position:absolute;inset:0;z-index:-1;pointer-events:none}
+.hero-paper>div{position:absolute;inset:0;background:center/cover;animation:paper-flip calc(var(--flip)*3) steps(1,end) infinite}
+.hero-paper>div:nth-child(2){animation-delay:calc(var(--flip)*-2)}
+.hero-paper>div:nth-child(3){animation-delay:calc(var(--flip)*-1)}
+@keyframes paper-flip{0%{opacity:1}33.333%{opacity:0}100%{opacity:0}}
 .hero-copy{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center;width:100%;max-width:1240px;margin-inline:auto;padding:84px clamp(18px,3vw,40px) 0;will-change:opacity,transform}
 .hero-text h1{font-size:clamp(52px,min(6.6vw,15vh),88px)}
 .hero-text p{font-size:20px;max-width:40ch}
@@ -155,6 +161,8 @@ footer a:hover{color:#fff}
 @media (prefers-reduced-motion:reduce){
   .boil,.sketch,[data-still]>.sketch,.shield{filter:none}
   .hero-art>div,.ripple{animation:none}
+  .hero-paper>div{animation:none}
+  .hero-paper>div+div{display:none}
   .banner-strip{animation:none;width:auto;min-width:0}
   .banner ul{flex-wrap:wrap;justify-content:center;white-space:normal}
   .banner ul[aria-hidden=true],.banner .repeat{display:none}

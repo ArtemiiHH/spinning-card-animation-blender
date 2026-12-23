@@ -4,6 +4,9 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import cardFront from '../assets/drawn-card-front.webp';
 import cardBack from '../assets/drawn-card-back.webp';
 import cardsVideo from '../assets/drawn-cards.webm';
+import paper1 from '../assets/paper-hero-1.webp';
+import paper2 from '../assets/paper-hero-2.webp';
+import paper3 from '../assets/paper-hero-3.webp';
 
 gsap.registerPlugin(ScrollTrigger);
 const CARD_SRC = `${import.meta.env.BASE_URL}card_animation.glb`;
@@ -98,6 +101,10 @@ export default function Hero({ nextCopy }) {
   return (
     <div>
       <section ref={section} id="hero" className="hero" aria-label="Bluewire">
+        {/* three crumpled-paper photos, flipped through fast like stop-motion (styles.css) */}
+        <div className="hero-paper" aria-hidden="true">
+          {[paper1, paper2, paper3].map((src) => <div key={src} style={{ backgroundImage: `url(${src})` }} />)}
+        </div>
         <div ref={copy} className="hero-copy">
           <div className="hero-text">
             <h1 className="boil">Money on<br />the <mark data-sketch="highlight">wire.</mark></h1>
