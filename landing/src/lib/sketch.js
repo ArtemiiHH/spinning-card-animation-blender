@@ -4,7 +4,8 @@ import rough from 'roughjs';
 const INK = '#151515', SUN = '#FFD43B';
 
 // Draws a Rough.js SVG layer behind one element, by its data-sketch kind:
-//   button / box → sketchy rectangle, circle → sketchy ellipse, highlight → marker hachure
+//   button / box → sketchy rectangle, circle → sketchy ellipse, highlight → marker hachure,
+//   lines → one line along the top edge and one along the bottom
 export function sketch(el) {
   el.querySelector(':scope > svg.sketch')?.remove();
   const w = el.offsetWidth, h = el.offsetHeight;
@@ -18,10 +19,13 @@ export function sketch(el) {
   const stroke = el.dataset.stroke || INK;
   const seed = [...el.textContent].reduce((a, c) => a + c.charCodeAt(0), 7) % 9973 + 1;   // stable per element
   // Bowing grows with length, so very long sides (the header) are kept as straight as a button's
-  const bowing = 'still' in el.dataset ? 1.5 * Math.min(1, 200 / w) : 1.5;
+  const bowing = 'still' in el.dataset || kind === 'lines' ? 1.5 * Math.min(1, 200 / w) : 1.5;
   const base = { stroke, strokeWidth: 2.5, roughness: 1.8, bowing, seed };
   let node;
-  if (kind === 'highlight') {
+  if (kind === 'lines') {
+    node = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+    node.append(rc.line(0, 0, w, 0, { ...base, strokeWidth: 3 }), rc.line(0, h, w, h, { ...base, strokeWidth: 3, seed: seed + 1 }));
+  } else if (kind === 'highlight') {
     node = rc.rectangle(-2, h * 0.38, w + 4, h * 0.56,
       { ...base, stroke: 'none', fill: SUN, fillStyle: 'hachure', hachureGap: 5, fillWeight: 6, hachureAngle: -12 });
   } else if (kind === 'circle') {

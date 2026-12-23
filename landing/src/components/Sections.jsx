@@ -45,16 +45,19 @@ export function Logos() {
   return (
     <section className="logos" aria-label="Customers">
       <h2 className="boil small">Teams getting paid<br />with Bluewire</h2>
-      {/* two identical halves; the strip slides left by one half, then starts over unseen */}
-      <div className="banner">
-        <div className="banner-strip">
-          {[0, 1].map((half) => (
-            <ul key={half} aria-hidden={half === 1}>
-              {[...LOGOS, ...LOGOS].map(([n, style], i) => (
-                <li key={i} style={style} aria-hidden={i >= LOGOS.length} className={i >= LOGOS.length ? 'repeat' : undefined}>{n}</li>
-              ))}
-            </ul>
-          ))}
+      {/* a tilted band with drawn lines along it; inside, two identical halves: the strip slides
+          left by one half, then starts over unseen */}
+      <div className="banner" data-sketch="lines">
+        <div className="banner-track">
+          <div className="banner-strip">
+            {[0, 1].map((half) => (
+              <ul key={half} aria-hidden={half === 1}>
+                {[...LOGOS, ...LOGOS].map(([n, style], i) => (
+                  <li key={i} style={style} aria-hidden={i >= LOGOS.length} className={i >= LOGOS.length ? 'repeat' : undefined}>{n}</li>
+                ))}
+              </ul>
+            ))}
+          </div>
         </div>
       </div>
       <p className="note">sample names, swap in real customers</p>
