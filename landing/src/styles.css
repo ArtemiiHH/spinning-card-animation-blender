@@ -38,13 +38,14 @@ mark{background:none;color:inherit;padding:0 .08em}
 }
 
 /* nav */
-.nav{position:fixed;inset:12px 12px auto;z-index:20;display:flex;align-items:center;gap:18px;padding:10px 12px 10px 20px;max-width:1240px;margin:auto}
+/* three columns: logo | links, centred on the header | button */
+.nav{position:fixed;inset:12px 12px auto;z-index:20;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:18px;padding:10px 14px;max-width:1240px;margin:auto}
 .logo{display:flex;align-items:center;gap:8px;font-family:"Bowlby One";font-size:22px;text-decoration:none;color:var(--blue)}
 .logo svg{width:40px;color:var(--ink)}
-.nav nav{display:flex;gap:18px;margin-left:12px}
-.nav nav a,.signin{text-decoration:none;font-weight:600}
-.signin{margin-left:auto}
-.nav .btn{min-height:42px;padding:0 16px}
+.nav .logo{justify-self:start}
+.nav nav{display:flex;gap:18px}
+.nav nav a{text-decoration:none;font-weight:600}
+.nav .btn{min-height:42px;padding:0 16px;justify-self:end}
 
 /* hero (pinned; the card canvas is added on top by card-scroll.js) */
 .hero{height:100vh;padding:0;overflow:hidden;background:var(--paper);display:grid;align-items:center;isolation:isolate}
@@ -152,8 +153,8 @@ footer a:hover{color:#fff}
 .small{font-size:14px;max-width:1240px;margin:40px auto 0;color:#9a9a96}
 
 @media (max-width:860px){
-  .nav nav,.signin{display:none}
-  .nav .btn{margin-left:auto}
+  .nav{grid-template-columns:1fr auto}
+  .nav nav{display:none}
   .hero-copy{grid-template-columns:minmax(0,1fr);gap:20px;text-align:center}
   .hero-text p{margin-inline:auto}
   .actions{justify-content:center;margin:20px 0 14px}

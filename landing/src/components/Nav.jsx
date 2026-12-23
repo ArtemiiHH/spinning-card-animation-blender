@@ -8,8 +8,7 @@ export default function Nav() {
       <nav aria-label="Main">
         <a href="#product">Product</a><a href="#pricing">Pricing</a><a href="#developers">Developers</a><a href="#company">Company</a>
       </nav>
-      <a className="signin" href="#signin">Sign in</a>
-      <a className="btn btn-sun" href="#start" data-sketch="button">Get started</a>
+      <a className="btn btn-sun" href="#start" data-sketch="button">Try demo</a>
     </header>
   );
 }
