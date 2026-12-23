@@ -110,8 +110,8 @@ export default function Hero({ nextCopy }) {
             <h1 className="boil">Money on<br />the <mark data-sketch="highlight">wire.</mark></h1>
             <p>Bluewire moves payments from card to bank, fast, for businesses of every size.</p>
             <div className="actions">
-              <a className="btn btn-sun" href="#start" data-sketch="button">Get started</a>
-              <a className="btn" href="#sales" data-sketch="button">Talk to sales</a>
+              <a className="btn btn-sun" href="#start" data-sketch="button">Try free demo</a>
+              <a className="btn" href="#developers" data-sketch="button">Read docs</a>
             </div>
           </div>
           {/* two stacked layers of one drawing, made by scripts/split_drawn_cards.py; they float in styles.css */}
