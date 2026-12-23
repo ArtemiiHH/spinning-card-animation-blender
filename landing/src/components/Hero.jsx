@@ -34,6 +34,24 @@ function riseIn(copy) {
   };
 }
 
+// One card layer and its motion lines, given as [x, y, angle] in the drawing's 710x605 space.
+// Each spot has two identical arcs half a cycle apart, so one grows while the other fades out.
+function FloatingCard({ className, src, ripples }) {
+  return (
+    <div className={className}>
+      <img src={src} width="1420" height="1210" alt="" />
+      <svg viewBox="0 0 710 605" aria-hidden="true">
+        {ripples.map(([x, y, angle]) => (
+          <g key={x} transform={`translate(${x} ${y}) rotate(${angle})`}>
+            <path className="ripple" d="M-23 5Q-1-9 23 5" />
+            <path className="ripple" d="M-23 5Q-1-9 23 5" />
+          </g>
+        ))}
+      </svg>
+    </div>
+  );
+}
+
 // Homepage hero: the card animation, pinned at the top of the page and scrubbed by scroll.
 // It ends full blue, and the next section (<Handoff>) continues the same blue paper.
 export default function Hero({ nextCopy }) {
@@ -83,8 +101,8 @@ export default function Hero({ nextCopy }) {
           </div>
           {/* two stacked layers of one drawing, made by scripts/split_drawn_cards.py; they float in styles.css */}
           <div className="hero-art" role="img" aria-label="Two hand-drawn payment cards, one gold and one holographic">
-            <img className="float-back" src={cardBack} width="1420" height="1210" alt="" />
-            <img className="float-front" src={cardFront} width="1420" height="1210" alt="" />
+            <FloatingCard className="float-back" src={cardBack} ripples={[[32.8, 332.9, -86], [190.4, 565.8, 181]]} />
+            <FloatingCard className="float-front" src={cardFront} ripples={[[506.1, 33, 5], [665.6, 251.8, 84]]} />
           </div>
         </div>
         <p ref={note} className="note scroll-note">scroll ↓ watch it fly</p>

@@ -1,9 +1,10 @@
 """Split landing/src/assets/drawn-cards.png into two layers for the hero float animation.
 
-drawn-card-front.webp:gold card + its motion marks
-drawn-card-back.webp: holographic card + its marks, with the part hidden behind the gold card filled in
+drawn-card-front.webp: gold card
+drawn-card-back.webp: holographic card, with the part hidden behind the gold card filled in
 
 Both are the full picture size (x2, with smoothed edges), so stacking them gives the original drawing.
+The small motion lines are left out: Hero.jsx draws them as SVG so they can ripple.
 Needs: numpy, scipy, pillow.   Run: python3 scripts/split_drawn_cards.py
 """
 from pathlib import Path
@@ -21,12 +22,10 @@ img = np.array(Image.open(ASSETS / 'drawn-cards.png').convert('RGBA')).astype(fl
 rgb, solid = img[..., :3], img[..., 3] > 128
 dark = (rgb.max(-1) < 90) & solid
 
-# separate the two cards (one connected blob) from the loose motion marks
+# keep the two cards (one connected blob), drop the loose motion marks
 blobs, n = ndi.label(solid, np.ones((3, 3)))
 cards = blobs == 1 + np.argmax(ndi.sum(solid, blobs, range(1, n + 1)))
-marks = solid & ~cards
 yy, xx = np.indices(solid.shape)
-front_marks = marks & (yy < 300) & (xx > 400)
 
 # gold card = its two paper areas (gold, grey), holes filled, grown by the outline
 paper, _ = ndi.label(solid & ~dark)
@@ -64,7 +63,7 @@ fill[known] = rgb[known]
 for _ in range(1500):
     fill = np.where(known[..., None], rgb, ndi.uniform_filter(fill, (3, 3, 0)))
 ink = to_back(dark & front)
-back_rgb = np.where((visible | marks)[..., None], rgb, np.where(ink[..., None], 0, fill))
+back_rgb = np.where(visible[..., None], rgb, np.where(ink[..., None], 0, fill))
 
 
 def save(name, color, mask):
@@ -78,5 +77,5 @@ def save(name, color, mask):
     c.save(ASSETS / name, lossless=False, quality=90, method=6)
 
 
-save('drawn-card-front.webp', rgb, front_cut | front_marks)
-save('drawn-card-back.webp', back_rgb, back | (marks & ~front_marks))
+save('drawn-card-front.webp', rgb, front_cut)
+save('drawn-card-back.webp', back_rgb, back)
