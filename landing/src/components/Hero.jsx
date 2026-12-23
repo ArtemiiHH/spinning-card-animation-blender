@@ -1,8 +1,9 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import cardFront from '../assets/drawn-card-front.webp';
 import cardBack from '../assets/drawn-card-back.webp';
+import cardsVideo from '../assets/drawn-cards.webm';
 
 gsap.registerPlugin(ScrollTrigger);
 const CARD_SRC = `${import.meta.env.BASE_URL}card_animation.glb`;
@@ -34,6 +35,12 @@ function riseIn(copy) {
   };
 }
 
+// The hero picture is a transparent looping video (made by scripts/render_drawn_cards_video.cjs).
+// Safari and every iOS browser show WebM transparency as black, so they get the same animation as live
+// layers; so do visitors who prefer reduced motion, for whom the layers stand still.
+const VIDEO_OK = !(/applewebkit/i.test(navigator.userAgent) && !/chrome\/|android/i.test(navigator.userAgent))
+  && !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
 // One card layer and its motion lines, given as [x, y, angle] in the drawing's 710x605 space.
 // Each spot has two identical arcs half a cycle apart, so one grows while the other fades out.
 function FloatingCard({ className, src, ripples }) {
@@ -58,6 +65,7 @@ export default function Hero({ nextCopy }) {
   const section = useRef(null);
   const copy = useRef(null);
   const note = useRef(null);
+  const [video, setVideo] = useState(VIDEO_OK);
 
   useEffect(() => {
     let card = null, stopRise = null, cancelled = false;
@@ -101,8 +109,14 @@ export default function Hero({ nextCopy }) {
           </div>
           {/* two stacked layers of one drawing, made by scripts/split_drawn_cards.py; they float in styles.css */}
           <div className="hero-art" role="img" aria-label="Two hand-drawn payment cards, one gold and one holographic">
-            <FloatingCard className="float-back" src={cardBack} ripples={[[32.8, 332.9, -86], [190.4, 565.8, 181]]} />
-            <FloatingCard className="float-front" src={cardFront} ripples={[[506.1, 33, 5], [665.6, 251.8, 84]]} />
+            {video ? (
+              <video src={cardsVideo} width="1152" height="996" autoPlay loop muted playsInline onError={() => setVideo(false)} />
+            ) : (
+              <>
+                <FloatingCard className="float-back" src={cardBack} ripples={[[32.8, 332.9, -86], [190.4, 565.8, 181]]} />
+                <FloatingCard className="float-front" src={cardFront} ripples={[[506.1, 33, 5], [665.6, 251.8, 84]]} />
+              </>
+            )}
           </div>
         </div>
         <p ref={note} className="note scroll-note">scroll ↓ watch it fly</p>

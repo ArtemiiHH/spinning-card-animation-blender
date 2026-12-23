@@ -56,6 +56,7 @@ mark{background:none;color:inherit;padding:0 .08em}
   /* sine up and down; the tilt runs a quarter cycle behind it, which makes the drift feel like a wave */
   animation:card-float var(--beat) cubic-bezier(.37,0,.63,1) infinite alternate,card-sway var(--beat) cubic-bezier(.37,0,.63,1) calc(var(--beat)/-2) infinite alternate}
 .hero-art img{display:block;width:100%;height:auto;max-height:68vh;object-fit:contain}
+.hero-art video{display:block;width:100%;height:auto;max-height:68vh;object-fit:contain;scale:1.08;pointer-events:none}   /* scale: the video has a margin around the drawing */
 .hero-art svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
 .float-front{--far:-2.5%;--near:7%;--tilt:2.2deg}
 .float-back{--far:2.5%;--near:-7%;--tilt:-2.2deg}
@@ -136,7 +137,7 @@ footer a:hover{color:#fff}
   .hero-copy{grid-template-columns:minmax(0,1fr);gap:20px;text-align:center}
   .hero-text p{margin-inline:auto}
   .actions{justify-content:center;margin:20px 0 14px}
-  .hero-art img{max-height:32vh}
+  .hero-art img,.hero-art video{max-height:32vh}
   .hero-copy{padding-bottom:56px}
   .scroll-note{bottom:18px}
   .dev,.security{grid-template-columns:minmax(0,1fr)}
