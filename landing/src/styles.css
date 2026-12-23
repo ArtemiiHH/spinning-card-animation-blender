@@ -80,12 +80,12 @@ mark{background:none;color:inherit;padding:0 .08em}
 .blue-paper-end{background-position:0 100%}
 
 /* blue handoff */
-.handoff{color:#fff}
+.handoff{color:#fff;padding-bottom:0}
 .handoff .lead{color:#e2e8fb;max-width:none}
-.stats{list-style:none;padding:0;display:flex;flex-wrap:wrap;gap:28px 44px;margin:48px auto 16px}
-.stats li{display:grid;place-items:center;text-align:center;width:180px;height:150px;padding:10px}
-.stats b{font-family:"Bowlby One";font-size:38px;line-height:1;font-weight:400}
-.stats span{font-family:"Gochi Hand";font-size:22px}
+/* huge card, cut off by the section's bottom edge: the slot shows its top half, just past the card number */
+.handoff>.card-peek{--w:min(94vw,1500px);width:var(--w);max-width:none;margin:clamp(40px,6vw,88px) 0 0 calc(50% - var(--w)/2);aspect-ratio:1081/353;overflow:hidden}
+.card-peek img{display:block;width:100%;height:auto;transform:translateY(60%);transition:transform 1.2s cubic-bezier(.22,1,.36,1)}
+.card-peek.in img{transform:none}
 
 /* logos */
 .logos{text-align:center}
@@ -142,11 +142,11 @@ footer a:hover{color:#fff}
   .scroll-note{bottom:18px}
   .dev,.security{grid-template-columns:minmax(0,1fr)}
   .cols{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .stats li{width:150px;height:130px}
 }
 @media (prefers-reduced-motion:reduce){
   .boil,.sketch,[data-still]>.sketch,.shield{filter:none}
   .hero-art>div,.ripple{animation:none}
+  .card-peek img{transform:none;transition:none}
   .btn,.btn-wipe{transition:none}
   .btn:hover,.btn:focus-visible{transform:none}
 }

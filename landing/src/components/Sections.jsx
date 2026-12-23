@@ -1,16 +1,30 @@
 // Everything below the hero. Names, figures and prices are placeholders, labelled as such.
 
+import { useEffect, useRef } from 'react';
+import holoCard from '../assets/holo-card.webp';
+
 export function Handoff({ copyRef }) {
-  const stats = [['135+', 'currencies'], ['1 day', 'to your bank'], ['99.99%', 'uptime goal']];
+  const peek = useRef(null);
+
+  // The card slides up once its slot is well in view, and back down when the visitor scrolls up past it
+  useEffect(() => {
+    const el = peek.current;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) el.classList.add('in');
+      else if (e.boundingClientRect.top > 0) el.classList.remove('in');
+    }, { rootMargin: '0px 0px -22% 0px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, []);
+
   return (
     <section className="handoff blue-paper">
       <div ref={copyRef}>
         <h2 className="boil">One wire for<br />every payment.</h2>
         <p className="lead">Cards, wallets, bank transfers and payouts in one account, with one API and one dashboard.</p>
-        <ul className="stats">
-          {stats.map(([b, s]) => <li key={s} data-sketch="circle" data-stroke="#ffffff"><b>{b}</b><span>{s}</span></li>)}
-        </ul>
-        <p className="note sample">sample figures for this mock-up</p>
+      </div>
+      <div ref={peek} className="card-peek">
+        <img src={holoCard} width="1081" height="624" alt="Hand-drawn holographic payment card" />
       </div>
     </section>
   );
