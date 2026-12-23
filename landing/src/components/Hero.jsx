@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import drawnCards from '../assets/drawn-cards.png';
+import cardFront from '../assets/drawn-card-front.webp';
+import cardBack from '../assets/drawn-card-back.webp';
 
 gsap.registerPlugin(ScrollTrigger);
 const CARD_SRC = `${import.meta.env.BASE_URL}card_animation.glb`;
@@ -80,7 +81,11 @@ export default function Hero({ nextCopy }) {
               <a className="btn" href="#sales" data-sketch="button">Talk to sales</a>
             </div>
           </div>
-          <img className="hero-art" src={drawnCards} width="710" height="605" alt="Two hand-drawn payment cards, one gold and one holographic" />
+          {/* two stacked layers of one drawing, made by scripts/split_drawn_cards.py; they float in styles.css */}
+          <div className="hero-art" role="img" aria-label="Two hand-drawn payment cards, one gold and one holographic">
+            <img className="float-back" src={cardBack} width="1420" height="1210" alt="" />
+            <img className="float-front" src={cardFront} width="1420" height="1210" alt="" />
+          </div>
         </div>
         <p ref={note} className="note scroll-note">scroll ↓ watch it fly</p>
       </section>

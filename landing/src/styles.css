@@ -51,7 +51,14 @@ mark{background:none;color:inherit;padding:0 .08em}
 .hero-copy{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,4vw,64px);align-items:center;width:100%;max-width:1240px;margin-inline:auto;padding:84px clamp(18px,3vw,40px) 0;will-change:opacity,transform}
 .hero-text h1{font-size:clamp(52px,min(6.6vw,15vh),88px)}
 .hero-text p{font-size:20px;max-width:40ch}
-.hero-art{display:block;width:100%;height:auto;max-height:68vh;object-fit:contain}
+.hero-art{display:grid;width:100%;min-width:0}
+.hero-art img{grid-area:1/1;display:block;width:100%;height:auto;max-height:68vh;object-fit:contain;will-change:translate,rotate;
+  /* sine up and down; the tilt runs a quarter cycle behind it, which makes the drift feel like a wave */
+  animation:card-float 3s cubic-bezier(.37,0,.63,1) infinite alternate,card-sway 3s cubic-bezier(.37,0,.63,1) -1.5s infinite alternate}
+.float-front{--far:-1.5%;--near:6%;--tilt:1.2deg}
+.float-back{--far:1.5%;--near:-6%;--tilt:-1.2deg}
+@keyframes card-float{from{translate:0 var(--far)}to{translate:0 var(--near)}}
+@keyframes card-sway{from{rotate:calc(var(--tilt)*-1)}to{rotate:var(--tilt)}}
 .actions{display:flex;gap:16px;flex-wrap:wrap;margin:26px 0 20px}
 .scroll-note{position:absolute;inset:auto 0 28px;width:max-content;margin-inline:auto;color:var(--blue)}
 
@@ -118,7 +125,7 @@ footer a:hover{color:#fff}
   .hero-copy{grid-template-columns:minmax(0,1fr);gap:20px;text-align:center}
   .hero-text p{margin-inline:auto}
   .actions{justify-content:center;margin:20px 0 14px}
-  .hero-art{max-height:32vh}
+  .hero-art img{max-height:32vh}
   .hero-copy{padding-bottom:56px}
   .scroll-note{bottom:18px}
   .dev,.security{grid-template-columns:minmax(0,1fr)}
@@ -127,6 +134,7 @@ footer a:hover{color:#fff}
 }
 @media (prefers-reduced-motion:reduce){
   .boil,.sketch,[data-still]>.sketch,.shield{filter:none}
+  .hero-art img{animation:none}
   .btn,.btn-wipe{transition:none}
   .btn:hover,.btn:focus-visible{transform:none}
 }
