@@ -92,7 +92,12 @@ mark{background:none;color:inherit;padding:0 .08em}
 
 /* logos */
 .logos{text-align:center}
-.logos ul{list-style:none;padding:0;display:flex;flex-wrap:wrap;justify-content:center;gap:18px 46px;font-size:26px;margin:30px auto 18px;opacity:.85}
+.logos>.banner{max-width:none;margin:30px calc(-1*clamp(18px,5vw,64px)) 18px;overflow:hidden;opacity:.85;
+  -webkit-mask:linear-gradient(90deg,#0000,#000 10%,#000 90%,#0000);mask:linear-gradient(90deg,#0000,#000 10%,#000 90%,#0000)}
+.banner-strip{display:flex;width:max-content;min-width:200%;animation:banner 40s linear infinite}   /* shorter time = faster */
+.banner ul{list-style:none;margin:0;padding:6px 0;flex:1 0 auto;display:flex;align-items:center;justify-content:space-around;font-size:26px;white-space:nowrap}
+.banner li{padding:0 28px}
+@keyframes banner{to{transform:translateX(-50%)}}
 
 /* features */
 .features .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));gap:34px;margin-top:40px}
@@ -149,6 +154,9 @@ footer a:hover{color:#fff}
 @media (prefers-reduced-motion:reduce){
   .boil,.sketch,[data-still]>.sketch,.shield{filter:none}
   .hero-art>div,.ripple{animation:none}
+  .banner-strip{animation:none;width:auto;min-width:0}
+  .banner ul{flex-wrap:wrap;justify-content:center;white-space:normal}
+  .banner ul[aria-hidden=true],.banner .repeat{display:none}
   .card-peek img{transform:none;transition:none}
   .btn,.btn-wipe{transition:none}
   .btn:hover,.btn:focus-visible{transform:none}
