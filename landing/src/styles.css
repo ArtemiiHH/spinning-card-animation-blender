@@ -95,6 +95,10 @@ mark{background:none;color:inherit;padding:0 .08em}
 .card-peek{flex:none;margin-top:clamp(40px,6vw,88px);aspect-ratio:1081/353;overflow:hidden}
 .card-peek img{display:block;width:100%;height:auto;transform:translateY(60%);transition:transform 1.2s cubic-bezier(.22,1,.36,1)}
 .card-peek.in img{transform:none}
+/* the heading rises out of a clipped slot, like the card; padding leaves room for the wobble filter */
+.slide-mask{overflow:hidden;padding:8px 12px 4px;margin:-8px -12px 14px}
+.slide-mask h2{margin:0;transform:translateY(110%);transition:transform .9s cubic-bezier(.22,1,.36,1)}
+.slide-mask.in h2{transform:none}
 
 /* logos */
 .logos{text-align:center;overflow-x:clip}   /* clip: the tilted banner is wider than the screen */
@@ -167,7 +171,7 @@ footer a:hover{color:#fff}
   .banner-strip{animation:none;width:auto;min-width:0}
   .banner ul{flex-wrap:wrap;justify-content:center;white-space:normal}
   .banner ul[aria-hidden=true],.banner .repeat{display:none}
-  .card-peek img{transform:none;transition:none}
+  .card-peek img,.slide-mask h2{transform:none;transition:none}
   .btn,.btn-wipe{transition:none}
   .btn:hover,.btn:focus-visible{transform:none}
 }

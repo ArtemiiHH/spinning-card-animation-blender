@@ -4,24 +4,46 @@ import { useEffect, useRef } from 'react';
 import holoCard from '../assets/holo-card.webp';
 
 export function Handoff({ copyRef }) {
+  const title = useRef(null);
   const peek = useRef(null);
 
-  // The card slides up once its slot is well in view, and back down when the visitor scrolls up past it
+  // The heading slides up once it is in view, then the card once its slot is well in view, never
+  // sooner than CARD_AFTER ms after the heading. Both slide back down once they are below the screen
+  // again. Positions are read on every scroll frame, so even a jump straight past the section works.
   useEffect(() => {
-    const el = peek.current;
-    const io = new IntersectionObserver(([e]) => {
-      if (e.isIntersecting) el.classList.add('in');
-      else if (e.boundingClientRect.top > 0) el.classList.remove('in');
-    }, { rootMargin: '0px 0px -22% 0px' });
-    io.observe(el);
-    return () => io.disconnect();
+    const CARD_AFTER = 450;
+    const t = title.current, c = peek.current;
+    let titleAt = 0, wait = 0, frame = 0;
+    const check = () => {
+      frame = 0;
+      const vh = innerHeight, tTop = t.getBoundingClientRect().top, cTop = c.getBoundingClientRect().top;
+      if (tTop > vh) {                                   // below the screen: reset both
+        t.classList.remove('in'); c.classList.remove('in'); clearTimeout(wait); wait = 0;
+        return;
+      }
+      if (tTop < vh * 0.88 && !t.classList.contains('in')) { t.classList.add('in'); titleAt = performance.now(); }
+      if (cTop > vh) { c.classList.remove('in'); clearTimeout(wait); wait = 0; }
+      else if (cTop < vh * 0.78 && t.classList.contains('in') && !c.classList.contains('in') && !wait) {
+        wait = setTimeout(() => { wait = 0; c.classList.add('in'); }, Math.max(0, titleAt + CARD_AFTER - performance.now()));
+      }
+    };
+    const onScroll = () => { frame ||= requestAnimationFrame(check); };
+    addEventListener('scroll', onScroll, { passive: true });
+    addEventListener('resize', onScroll);
+    check();
+    return () => {
+      removeEventListener('scroll', onScroll); removeEventListener('resize', onScroll);
+      cancelAnimationFrame(frame); clearTimeout(wait);
+    };
   }, []);
 
   return (
     <section className="handoff blue-paper">
       <div className="handoff-column">
         <div ref={copyRef}>
-          <h2 className="boil">One wire for<br />every payment.</h2>
+          <div ref={title} className="slide-mask">
+            <h2 className="boil">One wire for<br />every payment.</h2>
+          </div>
           <p className="lead">Cards, wallets, bank transfers and payouts in one account, with one API and one dashboard.</p>
         </div>
         <div ref={peek} className="card-peek">
