@@ -1,3 +1,5 @@
+import FooterGame from './FooterGame.jsx';
+
 const COLS = {
   Product: ['Payments', 'Payouts', 'Fraud checks', 'Checkout'],
   Developers: ['Docs', 'API reference', 'Status', 'Changelog'],
@@ -13,7 +15,8 @@ export default function Footer() {
           <div key={title}><h4>{title}</h4>{links.map((l) => <a key={l} href="#">{l}</a>)}</div>
         ))}
       </div>
-      <p className="small">© Bluewire. A mock-up landing page; all names, figures and prices are placeholders.</p>
+      <FooterGame />
+      <p className="small">© Bluewire</p>
     </footer>
   );
 }
