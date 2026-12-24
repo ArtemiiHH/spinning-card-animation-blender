@@ -24,13 +24,15 @@ export default function FooterGame() {
       game = createGame({ canvas: canvas.current, handle: handle.current, Matter, onClear });
       if (visible) game.play();
     };
-    const io = new IntersectionObserver(([e]) => {
+    // load when the footer is getting close; run (and so drop the first logo in) once it is well on screen
+    const near = new IntersectionObserver(([e]) => { if (e.isIntersecting && !game) { near.disconnect(); start(); } }, { rootMargin: '400px 0px' });
+    const seen = new IntersectionObserver(([e]) => {
       visible = e.isIntersecting;
-      if (!game && visible) start();
-      else if (game) visible ? game.play() : game.pause();
-    }, { rootMargin: '300px 0px' });
-    io.observe(canvas.current);
-    return () => { alive = false; io.disconnect(); game?.destroy(); };
+      if (game) visible ? game.play() : game.pause();
+    }, { threshold: 0.5 });
+    near.observe(canvas.current);
+    seen.observe(canvas.current);
+    return () => { alive = false; near.disconnect(); seen.disconnect(); game?.destroy(); };
   }, []);
   return (
     <div className="footer-game">

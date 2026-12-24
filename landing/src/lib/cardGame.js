@@ -140,7 +140,7 @@ export function createGame({ canvas, handle, Matter, onFirstShot, onClear }) {
       const w = L + R, h = A + D, stroke = Math.max(4, size * 0.035);
       const b = Bodies.rectangle(x - L + w / 2, dropIn ? dropY - h : bottom - h / 2, w, h, {
         density: 0.003, friction: 0.8, frictionStatic: 1, restitution: 0.02, chamfer: { radius: 3 },
-        frictionAir: dropIn ? 0.05 : 0.01,              // dropping in: falls gently, so landings don't break anything
+        frictionAir: dropIn ? 0.04 : 0.01,              // dropping in: falls gently, so landings don't break anything
         collisionFilter: { category: CAT.letter, mask: CAT.ground | CAT.letter | CAT.card | CAT.piece },
       });
       b.sprite = glyphSprite((c) => {
@@ -157,7 +157,7 @@ export function createGame({ canvas, handle, Matter, onFirstShot, onClear }) {
     base.forEach(({ ch, t }, i) => { letter(ch, t, F, x, GROUND, -40 - i * 60); x += t.width + GAP * F; });
     x = baseX + (baseW - topW) / 2;                    // centred over the base
     const topX = x;
-    top.forEach(({ ch, t }, i) => { letter(ch, t, Ft, x, baseTop - 1, -420 - i * 60); x += t.width + GAP * Ft; });
+    top.forEach(({ ch, t }, i) => { letter(ch, t, Ft, x, baseTop - 1, -320 - i * 60); x += t.width + GAP * Ft; });
 
     // the logo's wire, floating level with "BLUE"
     const capT = top[0].t.actualBoundingBoxAscent;
@@ -423,7 +423,7 @@ export function createGame({ canvas, handle, Matter, onFirstShot, onClear }) {
     render();
   }
 
-  function reset() {
+  function reset(dropIn = false) {
     Composite.clear(world, false);
     targets = []; pieces = []; nextRoundAt = 0; roundClear = 0; drag = null; cleared = false; pendingWire = null;
     if (!layout()) return;
@@ -435,15 +435,21 @@ export function createGame({ canvas, handle, Matter, onFirstShot, onClear }) {
       Bodies.rectangle(EDGE - 100, H / 2, 200, H * 3, wall),       // left
       Bodies.rectangle(W - EDGE + 100, H / 2, 200, H * 3, wall),   // right
       Bodies.rectangle(W / 2, EDGE - 100, W * 3, 200, wall)]);     // top
-    buildLogo(false);
+    buildLogo(dropIn);
     newCard();
     render();
   }
 
   let resizeTimer;
-  const ro = new ResizeObserver(() => { clearTimeout(resizeTimer); resizeTimer = setTimeout(reset, 200); });
+  let size = '';
+  const ro = new ResizeObserver(([e]) => {   // rebuilt only when the size really changes (it also fires once on start)
+    const now = `${Math.round(e.contentRect.width)}x${Math.round(e.contentRect.height)}`;
+    if (now === size) return;
+    const first = !size; size = now;
+    if (!first) { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => reset(false), 200); }
+  });
   ro.observe(canvas);
-  reset();
+  reset(true);   // the first logo drops in, once the game starts running (when the footer is on screen)
 
   return {
     play() { if (!running) { running = true; last = 0; raf = requestAnimationFrame(frame); } },
